@@ -1,0 +1,193 @@
+package com.presgo.academic.schedule;
+
+import com.presgo.academic.course.CourseOffering;
+import com.presgo.academic.course.CourseOfferingRepository;
+import com.presgo.academic.schedule.dto.*;
+import com.presgo.common.exception.ResourceNotFoundException;
+import com.presgo.common.exception.UnauthorizedException;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.util.List;
+
+@Service
+@RequiredArgsConstructor
+public class ScheduleServiceImpl implements ScheduleService {
+
+    private final ScheduleRepository scheduleRepository;
+    private final CourseOfferingRepository offeringRepository;
+
+    @Override
+    @Transactional
+    public ScheduleDto createClassSchedule(CreateClassScheduleRequest request) {
+        CourseOffering offering = findOfferingById(request.getOfferingId());
+
+        Schedule schedule = Schedule.builder()
+                .offering(offering)
+                .type(request.getType())
+                .dayOfWeek(request.getDayOfWeek())
+                .startTime(request.getStartTime())
+                .endTime(request.getEndTime())
+                .room(request.getRoom())
+                .build();
+
+        return mapToDto(scheduleRepository.save(schedule));
+    }
+
+    @Override
+    @Transactional
+    public ScheduleDto createExamSchedule(Long lecturerId, CreateExamScheduleRequest request) {
+        CourseOffering offering = findOfferingById(request.getOfferingId());
+
+        if (!offering.getLecturer().getId().equals(lecturerId)) {
+            throw new UnauthorizedException("You are not the lecturer of this course");
+        }
+
+        Schedule schedule = Schedule.builder()
+                .offering(offering)
+                .type(ScheduleType.EXAM)
+                .examDate(request.getExamDate())
+                .startTime(request.getStartTime())
+                .endTime(request.getEndTime())
+                .room(request.getRoom())
+                .build();
+
+        return mapToDto(scheduleRepository.save(schedule));
+    }
+
+    // ✅ METHOD BARU: Dosen membuat jadwal pengganti (Reschedule)
+    @Override
+    @Transactional
+    public ScheduleDto createRescheduleSchedule(Long lecturerId, CreateRescheduleScheduleRequest request) {
+        CourseOffering offering = findOfferingById(request.getOfferingId());
+
+        // Validasi Dosen Pengampu (Mengecek via User ID)
+        if (!offering.getLecturer().getId().equals(lecturerId)) {
+            throw new UnauthorizedException("You are not the lecturer of this course");
+        }
+
+        Schedule schedule = Schedule.builder()
+                .offering(offering)
+                .type(ScheduleType.RESCHEDULE)
+                .originalDate(request.getOriginalDate()) // Tanggal reguler yg batal (misal: Kamis, 30 Jul)
+                .specificDate(request.getNewDate())      // Tanggal pengganti (misal: Selasa, 28 Jul)
+                .startTime(request.getStartTime())
+                .endTime(request.getEndTime())
+                .room(request.getRoom())
+                .build();
+
+        return mapToDto(scheduleRepository.save(schedule));
+    }
+
+    @Override
+    @Transactional
+    public void deleteSchedule(Long scheduleId) {
+        Schedule schedule = scheduleRepository.findById(scheduleId)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Schedule not found with id: " + scheduleId));
+        scheduleRepository.delete(schedule);
+    }
+
+    @Override
+    public List<ScheduleDto> getMyClassSchedule(Long studentId) {
+        return scheduleRepository.findClassScheduleForStudent(studentId)
+                .stream()
+                .map(this::mapToDto)
+                .toList();
+    }
+
+    @Override
+    public List<ScheduleDto> getMyTodaySchedule(Long studentId) {
+        int dayOfWeek = LocalDate.now().getDayOfWeek().getValue();
+        return scheduleRepository.findTodayClassScheduleForStudent(studentId, dayOfWeek)
+                .stream()
+                .map(this::mapToDto)
+                .toList();
+    }
+
+    @Override
+    public List<ScheduleDto> getMyExamSchedule(Long studentId) {
+        return scheduleRepository.findExamScheduleForStudent(studentId, LocalDate.now())
+                .stream()
+                .map(this::mapToDto)
+                .toList();
+    }
+
+    @Override
+    public List<ScheduleDto> getMyTeachingSchedule(Long lecturerId) {
+        return scheduleRepository.findTeachingSchedule(lecturerId)
+                .stream()
+                .map(this::mapToDto)
+                .toList();
+    }
+
+    @Override
+    public List<ScheduleDto> getMyTodayTeachingSchedule(Long lecturerId) {
+        int dayOfWeek = LocalDate.now().getDayOfWeek().getValue();
+        return scheduleRepository.findTodayTeachingSchedule(lecturerId, dayOfWeek)
+                .stream()
+                .map(this::mapToDto)
+                .toList();
+    }
+
+    @Override
+    public List<ScheduleDto> getMyExamScheduleAsLecturer(Long lecturerId) {
+        return scheduleRepository.findExamScheduleForLecturer(lecturerId)
+                .stream()
+                .map(this::mapToDto)
+                .toList();
+    }
+
+    @Override
+    public List<ScheduleDto> getSchedulesByOffering(Long offeringId) {
+        return scheduleRepository.findByOfferingId(offeringId)
+                .stream()
+                .map(this::mapToDto)
+                .toList();
+    }
+
+    // ===== PRIVATE HELPERS =====
+
+    private CourseOffering findOfferingById(Long id) {
+        return offeringRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Course offering not found with id: " + id));
+    }
+
+    private String getDayName(Integer dayOfWeek) {
+        if (dayOfWeek == null) return null;
+        return switch (dayOfWeek) {
+            case 1 -> "Monday";
+            case 2 -> "Tuesday";
+            case 3 -> "Wednesday";
+            case 4 -> "Thursday";
+            case 5 -> "Friday";
+            case 6 -> "Saturday";
+            case 7 -> "Sunday";
+            default -> "-";
+        };
+    }
+
+    private ScheduleDto mapToDto(Schedule schedule) {
+        return ScheduleDto.builder()
+                .id(schedule.getId())
+                .offeringId(schedule.getOffering().getId())
+                .courseCode(schedule.getOffering().getCourse().getCode())
+                .courseName(schedule.getOffering().getCourse().getName())
+                .classCode(schedule.getOffering().getClassCode())
+                .lecturerName(schedule.getOffering().getLecturer().getFullName())
+                .type(schedule.getType())
+                .dayOfWeek(schedule.getDayOfWeek())
+                .dayName(getDayName(schedule.getDayOfWeek()))
+                .examDate(schedule.getExamDate())
+                .specificDate(schedule.getSpecificDate())
+                .originalDate(schedule.getOriginalDate())
+                .startTime(schedule.getStartTime())
+                .endTime(schedule.getEndTime())
+                .room(schedule.getRoom())
+                .build();
+    }
+}
