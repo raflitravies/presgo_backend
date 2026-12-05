@@ -47,6 +47,24 @@ public class GradeServiceImpl implements GradeService {
             throw new BadRequestException("Student is not enrolled in this course");
         }
 
+        // Validasi total weight tidak boleh melebihi 100% (1.0 dalam desimal Flutter)
+        List<Grade> existingGrades = gradeRepository
+                .findByStudentIdAndOfferingId(request.getStudentId(), offeringId);
+
+        double rawIncomingWeight = request.getWeight() != null ? request.getWeight() : 0.0;
+        double incomingWeightFraction = normalizeWeightToFraction(rawIncomingWeight);
+
+        double otherComponentsWeightFraction = existingGrades.stream()
+                .filter(g -> g.getComponent() != request.getComponent() && g.getWeight() != null)
+                .mapToDouble(g -> normalizeWeightToFraction(g.getWeight()))
+                .sum();
+
+        if (otherComponentsWeightFraction + incomingWeightFraction > 1.0001) {
+            int remainingPercent = (int) Math.max(0, Math.round((1.0 - otherComponentsWeightFraction) * 100));
+            throw new BadRequestException(
+                    "Total weight cannot exceed 100% (remaining available: " + remainingPercent + "%)");
+        }
+
         User student = findUserById(request.getStudentId());
         User lecturer = findUserById(lecturerId);
 
@@ -60,6 +78,7 @@ public class GradeServiceImpl implements GradeService {
                         .build());
 
         grade.setScore(request.getScore());
+        grade.setWeight(request.getWeight());
         grade.setLetterGrade(calculateLetterGrade(request.getScore()));
         grade.setGradePoint(calculateGradePoint(request.getScore()));
         grade.setUpdatedBy(lecturer);
@@ -125,12 +144,10 @@ public class GradeServiceImpl implements GradeService {
 
                     List<TranscriptCourseDto> courses = entry.getValue().stream()
                             .map(offering -> {
-                                // Ambil nilai UAS sebagai nilai final
-                                Double finalScore = gradeRepository
-                                        .findByStudentIdAndOfferingIdAndComponent(
-                                                studentId, offering.getId(), GradeComponent.UAS)
-                                        .map(Grade::getScore)
-                                        .orElse(null);
+                                List<Grade> grades = gradeRepository
+                                        .findByStudentIdAndOfferingId(studentId, offering.getId());
+
+                                Double finalScore = calculateFinalScore(grades);
 
                                 String letterGrade = finalScore != null
                                         ? calculateLetterGrade(finalScore) : "-";
@@ -149,22 +166,16 @@ public class GradeServiceImpl implements GradeService {
                             }).toList();
 
                     // Hitung GPA semester
-                    int semesterCredits = entry.getValue().stream()
-                            .mapToInt(o -> o.getCourse().getCredits())
+                    int semesterCredits = courses.stream()
+                            .mapToInt(TranscriptCourseDto::getCredits)
                             .sum();
 
-                    double semesterGpa = courses.stream()
-                            .mapToDouble(c -> c.getGradePoint() *
-                                    offerings.stream()
-                                            .filter(o -> o.getCourse().getCode()
-                                                    .equals(c.getCourseCode()))
-                                            .findFirst()
-                                            .map(o -> o.getCourse().getCredits())
-                                            .orElse(0))
+                    double semesterWeightedPoints = courses.stream()
+                            .mapToDouble(c -> c.getGradePoint() * c.getCredits())
                             .sum();
 
                     double gpa = semesterCredits == 0 ? 0
-                            : Math.round((semesterGpa / semesterCredits) * 100.0) / 100.0;
+                            : Math.round((semesterWeightedPoints / semesterCredits) * 100.0) / 100.0;
 
                     return TranscriptSemesterDto.builder()
                             .academicYear(academicYear)
@@ -174,7 +185,7 @@ public class GradeServiceImpl implements GradeService {
                             .semesterCredits(semesterCredits)
                             .build();
                 })
-                .sorted((a, b) -> a.getAcademicYear().compareTo(b.getAcademicYear()))
+                .sorted((a, b) -> b.getAcademicYear().compareTo(a.getAcademicYear()))
                 .toList();
 
         // Hitung cumulative GPA
@@ -197,6 +208,41 @@ public class GradeServiceImpl implements GradeService {
                 .cumulativeGpa(gpa)
                 .totalCredits(totalCredits)
                 .build();
+    }
+
+    private Double calculateFinalScore(List<Grade> grades) {
+        if (grades == null || grades.isEmpty()) {
+            return null;
+        }
+
+        List<Grade> weightedGrades = grades.stream()
+                .filter(g -> g.getScore() != null && g.getWeight() != null && g.getWeight() > 0)
+                .toList();
+
+        if (!weightedGrades.isEmpty()) {
+            double totalWeightedScore = weightedGrades.stream()
+                    .mapToDouble(g -> g.getScore() * normalizeWeightToFraction(g.getWeight()))
+                    .sum();
+            return Math.round(totalWeightedScore * 100.0) / 100.0;
+        }
+
+        // Fallback jika ada data lama tanpa weight
+        return grades.stream()
+                .filter(g -> g.getComponent() == GradeComponent.UAS && g.getScore() != null)
+                .map(Grade::getScore)
+                .findFirst()
+                .orElseGet(() -> {
+                    double avg = grades.stream()
+                            .filter(g -> g.getScore() != null)
+                            .mapToDouble(Grade::getScore)
+                            .average()
+                            .orElse(Double.NaN);
+                    return Double.isNaN(avg) ? null : Math.round(avg * 100.0) / 100.0;
+                });
+    }
+
+    private double normalizeWeightToFraction(double weight) {
+        return weight > 1.0 ? weight / 100.0 : weight;
     }
 
     private String calculateLetterGrade(Double score) {
@@ -249,6 +295,7 @@ public class GradeServiceImpl implements GradeService {
                 .classCode(grade.getOffering().getClassCode())
                 .component(grade.getComponent())
                 .score(grade.getScore())
+                .weight(grade.getWeight())
                 .letterGrade(grade.getLetterGrade())
                 .gradePoint(grade.getGradePoint())
                 .updatedByName(grade.getUpdatedBy() != null

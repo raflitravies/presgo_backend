@@ -18,6 +18,7 @@ public class GradeDto {
     private String classCode;
     private GradeComponent component;
     private Double score;
+    private Double weight;
     private String letterGrade;
     private Double gradePoint;
     private String updatedByName;

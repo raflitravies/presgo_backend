@@ -30,6 +30,9 @@ public class Grade extends BaseEntity {
     @Column(name = "score")
     private Double score;
 
+    @Column(name = "weight")
+    private Double weight;
+
     @Column(name = "letter_grade")
     private String letterGrade;
 
