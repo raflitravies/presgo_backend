@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../models/schedule_model.dart';
 import '../providers/auth_provider.dart';
+import '../providers/chat_provider.dart';
 import '../providers/home_provider.dart';
 import 'lecturer_advisees_screen.dart';
 import 'lecturer_announcement_screen.dart';
@@ -54,6 +55,7 @@ class _LecturerHomeScreenState extends State<LecturerHomeScreen> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       Provider.of<HomeProvider>(context, listen: false).loadLecturerHomeData();
+      Provider.of<ChatProvider>(context, listen: false).loadRooms();
     });
   }
 
@@ -65,7 +67,11 @@ class _LecturerHomeScreenState extends State<LecturerHomeScreen> {
         reverseTransitionDuration: Duration.zero,
         pageBuilder: (_, __, ___) => screen,
       ),
-    );
+    ).then((_) {
+      if (mounted) {
+        Provider.of<ChatProvider>(context, listen: false).loadRooms();
+      }
+    });
   }
 
   int _getTodayClassesCount(List<ScheduleModel> allSchedules) {
@@ -737,15 +743,64 @@ class _LecturerHomeScreenState extends State<LecturerHomeScreen> {
                 borderRadius: BorderRadius.circular(16),
               )
                   : null,
-              child: Icon(
-                icons[index],
-                color: selected ? const Color(0xFF0052D4) : const Color(0xFF94A3B8),
-                size: 24,
-              ),
+              child: index == 2
+                  ? _buildChatNavIcon(icons[index], selected)
+                  : Icon(
+                      icons[index],
+                      color: selected ? const Color(0xFF0052D4) : const Color(0xFF94A3B8),
+                      size: 24,
+                    ),
             ),
           );
         }),
       ),
+    );
+  }
+
+  Widget _buildChatNavIcon(IconData icon, bool selected) {
+    return Consumer<ChatProvider>(
+      builder: (context, chatProvider, _) {
+        final totalUnread = chatProvider.rooms.fold<int>(
+          0,
+          (sum, room) => sum + room.unreadCount,
+        );
+
+        return Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Icon(
+              icon,
+              color: selected ? const Color(0xFF0052D4) : const Color(0xFF94A3B8),
+              size: 24,
+            ),
+            if (totalUnread > 0)
+              Positioned(
+                right: -6,
+                top: -5,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                  constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFEF4444),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: Colors.white, width: 1.5),
+                  ),
+                  child: Center(
+                    child: Text(
+                      totalUnread > 99 ? '99+' : '$totalUnread',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 9,
+                        fontWeight: FontWeight.bold,
+                        height: 1.1,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
     );
   }
 }

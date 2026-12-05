@@ -131,7 +131,8 @@ class LecturerGradeStudentsScreen extends StatefulWidget {
 
 class _LecturerGradeStudentsScreenState extends State<LecturerGradeStudentsScreen> {
   final ApiClient _api = ApiClient();
-  List<Map<String, dynamic>> _students = [];
+  List _students = [];
+  Map<int, String> _studentFinalGrades = {};
   bool _isLoading = true;
 
   @override
@@ -140,18 +141,71 @@ class _LecturerGradeStudentsScreenState extends State<LecturerGradeStudentsScree
     _loadStudents();
   }
 
+  String _getLetterGrade(double score) {
+    if (score >= 85) return 'A';
+    if (score >= 80) return 'A-';
+    if (score >= 75) return 'B+';
+    if (score >= 70) return 'B';
+    if (score >= 65) return 'B-';
+    if (score >= 60) return 'C+';
+    if (score >= 55) return 'C';
+    if (score >= 50) return 'C-';
+    if (score >= 40) return 'D';
+    return 'E';
+  }
+
   Future<void> _loadStudents() async {
     try {
-      final response = await _api.get('/enrollments/offering/${widget.offering.id}');
-      setState(() {
-        _students = (response['data'] as List)
-            .where((e) => e['status'] == 'APPROVED')
-            .map((e) => e as Map<String, dynamic>)
+      final results = await Future.wait([
+        _api.get('/enrollments/offering/${widget.offering.id}'),
+        _api.get('/grades/offering/${widget.offering.id}'),
+      ]);
+
+      final enrollments = (results[0]['data'] as List? ?? [])
+          .where((e) => e['status'] == 'APPROVED')
+          .toList();
+
+      final allGrades = (results[1]['data'] as List? ?? []);
+      final Map<int, List> gradesByStudent = {};
+
+      for (final g in allGrades) {
+        final sid = (g['studentId'] as num).toInt();
+        gradesByStudent.putIfAbsent(sid, () => []).add(g);
+      }
+
+      final Map<int, String> computedLetters = {};
+      gradesByStudent.forEach((studentId, grades) {
+        final weighted = grades
+            .where((g) => g['score'] != null && g['weight'] != null && (g['weight'] as num) > 0)
             .toList();
+
+        if (weighted.isNotEmpty) {
+          double total = 0.0;
+          for (final g in weighted) {
+            final s = (g['score'] as num).toDouble();
+            final w = (g['weight'] as num).toDouble();
+            total += s * (w > 1.0 ? w / 100.0 : w);
+          }
+          computedLetters[studentId] = _getLetterGrade(double.parse(total.toStringAsFixed(2)));
+        } else {
+          final uasList = grades
+              .where((g) => g['component'] == 'UAS' && g['score'] != null)
+              .toList();
+          if (uasList.isNotEmpty) {
+            final uasScore = (uasList.first['score'] as num).toDouble();
+            computedLetters[studentId] = _getLetterGrade(uasScore);
+          }
+        }
+      });
+
+      if (!mounted) return;
+      setState(() {
+        _students = enrollments;
+        _studentFinalGrades = computedLetters;
         _isLoading = false;
       });
     } catch (e) {
-      setState(() => _isLoading = false);
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
@@ -191,8 +245,9 @@ class _LecturerGradeStudentsScreenState extends State<LecturerGradeStudentsScree
     );
   }
 
-  Widget _buildStudentCard(Map<String, dynamic> student) {
-    final String currentGrade = student['finalGradeLetter'] ?? '-';
+  Widget _buildStudentCard(dynamic student) {
+    final int studentId = (student['studentId'] as num).toInt();
+    final String currentGrade = _studentFinalGrades[studentId] ?? '-';
 
     return GestureDetector(
       onTap: () async {
@@ -201,7 +256,7 @@ class _LecturerGradeStudentsScreenState extends State<LecturerGradeStudentsScree
           MaterialPageRoute(
             builder: (_) => LecturerInputGradeScreen(
               offering: widget.offering,
-              studentId: student['studentId'],
+              studentId: studentId,
               studentName: student['studentName'],
               studentNimNip: student['studentNimNip'],
             ),
@@ -300,7 +355,7 @@ class _LecturerInputGradeScreenState extends State<LecturerInputGradeScreen> {
   final Map<String, TextEditingController> _scoreControllers = {};
   final Map<String, TextEditingController> _weightControllers = {};
 
-  Map<String, dynamic> _existingGrades = {};
+  final Map _existingGrades = {};
   bool _isLoading = true;
   bool _isSaving = false;
 
@@ -343,7 +398,8 @@ class _LecturerInputGradeScreenState extends State<LecturerInputGradeScreen> {
           _scoreControllers[component]!.text = '${grade['score'] ?? ''}';
         }
         if (_weightControllers.containsKey(component) && grade['weight'] != null) {
-          _weightControllers[component]!.text = '${(grade['weight'] * 100).toInt()}';
+          final w = (grade['weight'] as num).toDouble();
+          _weightControllers[component]!.text = '${(w <= 1.0 ? w * 100 : w).round()}';
         }
       }
     } catch (e) {
@@ -434,20 +490,40 @@ class _LecturerInputGradeScreenState extends State<LecturerInputGradeScreen> {
       return;
     }
 
+    if (weightPercent == null || weightPercent < 0 || weightPercent > 100) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Weight must be between 0-100%')),
+      );
+      return;
+    }
+
     setState(() => _isSaving = true);
     try {
-      final double finalScore = _calculateFinalScore();
-      final String letterGrade = _getLetterGrade(finalScore);
-      final double gradePoint = _getGradePoint(letterGrade);
+      for (final other in _components) {
+        if (other == component) continue;
+        final existingOther = _existingGrades[other];
+        final otherScore = double.tryParse(_scoreControllers[other]?.text.trim() ?? '');
+        final otherWeightPercent = double.tryParse(_weightControllers[other]?.text.trim() ?? '') ?? 0.0;
+
+        if (existingOther != null && otherScore != null) {
+          final savedWeight = ((existingOther['weight'] as num?)?.toDouble() ?? 0.0);
+          final normalizedSavedPercent = (savedWeight <= 1.0 ? savedWeight * 100 : savedWeight).round();
+          if (normalizedSavedPercent != otherWeightPercent.round()) {
+            await _api.post('/grades/offering/${widget.offering.id}', {
+              'studentId': widget.studentId,
+              'component': other,
+              'score': otherScore,
+              'weight': otherWeightPercent / 100.0,
+            });
+          }
+        }
+      }
 
       await _api.post('/grades/offering/${widget.offering.id}', {
         'studentId': widget.studentId,
         'component': component,
         'score': score,
-        'weight': (weightPercent ?? 0.0) / 100.0,
-        'finalScore': finalScore,
-        'letterGrade': letterGrade,
-        'gradePoint': gradePoint,
+        'weight': weightPercent / 100.0,
       });
 
       if (!mounted) return;
@@ -458,7 +534,7 @@ class _LecturerInputGradeScreenState extends State<LecturerInputGradeScreen> {
           duration: const Duration(seconds: 1),
         ),
       );
-      _loadExistingGrades();
+      await _loadExistingGrades();
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -555,7 +631,8 @@ class _LecturerInputGradeScreenState extends State<LecturerInputGradeScreen> {
               decoration: BoxDecoration(
                 color: totalWeight == 100.0 ? Colors.green.shade50 : Colors.orange.shade50,
                 borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: totalWeight == 100.0 ? Colors.green.shade300 : Colors.orange.shade300),
+                border: Border.all(
+                    color: totalWeight == 100.0 ? Colors.green.shade300 : Colors.orange.shade300),
               ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,

@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../providers/chat_provider.dart';
 import 'lecturer_home_screen.dart';
 import 'lecturer_schedule_screen.dart';
 import 'lecturer_chat_screen.dart';
@@ -68,11 +70,55 @@ class _LecturerMainNavigationState extends State<LecturerMainNavigation> {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(
-            selected ? selectedIcon : unselectedIcon,
-            color: selected ? const Color(0xFF4097FC) : Colors.black54,
-            size: 24,
-          ),
+          index == 2
+              ? Consumer<ChatProvider>(
+                  builder: (context, chatProvider, _) {
+                    final totalUnread = chatProvider.rooms.fold<int>(
+                      0,
+                      (sum, room) => sum + room.unreadCount,
+                    );
+                    return Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        Icon(
+                          selected ? selectedIcon : unselectedIcon,
+                          color: selected ? const Color(0xFF4097FC) : Colors.black54,
+                          size: 24,
+                        ),
+                        if (totalUnread > 0)
+                          Positioned(
+                            right: -6,
+                            top: -5,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                              constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFEF4444),
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(color: Colors.white, width: 1.5),
+                              ),
+                              child: Center(
+                                child: Text(
+                                  totalUnread > 99 ? '99+' : '$totalUnread',
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 9,
+                                    fontWeight: FontWeight.bold,
+                                    height: 1.1,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    );
+                  },
+                )
+              : Icon(
+                  selected ? selectedIcon : unselectedIcon,
+                  color: selected ? const Color(0xFF4097FC) : Colors.black54,
+                  size: 24,
+                ),
           const SizedBox(height: 2),
           Text(
             label,

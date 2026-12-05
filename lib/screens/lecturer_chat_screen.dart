@@ -348,7 +348,9 @@ class _LecturerChatScreenState extends State<LecturerChatScreen> {
                 borderRadius: BorderRadius.circular(16),
               )
                   : null,
-              child: Icon(
+              child: index == 2
+                  ? _buildChatNavIcon(icons[index], selected)
+                  : Icon(
                 icons[index],
                 color: selected ? const Color(0xFF0052D4) : const Color(0xFF94A3B8),
                 size: 24,
@@ -357,6 +359,53 @@ class _LecturerChatScreenState extends State<LecturerChatScreen> {
           );
         }),
       ),
+    );
+  }
+
+  Widget _buildChatNavIcon(IconData icon, bool selected) {
+    return Consumer<ChatProvider>(
+      builder: (context, chatProvider, _) {
+        final totalUnread = chatProvider.rooms.fold<int>(
+          0,
+              (sum, room) => sum + room.unreadCount,
+        );
+
+        return Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Icon(
+              icon,
+              color: selected ? const Color(0xFF0052D4) : const Color(0xFF94A3B8),
+              size: 24,
+            ),
+            if (totalUnread > 0)
+              Positioned(
+                right: -6,
+                top: -5,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                  constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFEF4444),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: Colors.white, width: 1.5),
+                  ),
+                  child: Center(
+                    child: Text(
+                      totalUnread > 99 ? '99+' : '$totalUnread',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 9,
+                        fontWeight: FontWeight.bold,
+                        height: 1.1,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
     );
   }
 
@@ -391,14 +440,29 @@ class LecturerChatRoomScreen extends StatefulWidget {
 class _LecturerChatRoomScreenState extends State<LecturerChatRoomScreen> {
   final TextEditingController _messageController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
+  final GlobalKey _unreadBannerKey = GlobalKey();
+
+  late final int _initialUnreadCount;
+  int? _firstUnreadIndex;
+  bool _hasPerformedInitialScroll = false;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      Provider.of<ChatProvider>(context, listen: false)
-          .loadMessages(widget.room.id)
-          .then((_) => _scrollToBottom());
+    _initialUnreadCount = widget.room.unreadCount;
+
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final chatProvider = Provider.of<ChatProvider>(context, listen: false);
+      final currentUserId = Provider.of<AuthProvider>(context, listen: false).user?.id;
+
+      await chatProvider.loadMessages(widget.room.id);
+      if (!mounted) return;
+
+      setState(() {
+        _firstUnreadIndex = _findFirstUnreadIndex(chatProvider.messages, currentUserId);
+      });
+
+      _performInitialScroll(chatProvider.messages.length);
     });
   }
 
@@ -409,14 +473,67 @@ class _LecturerChatRoomScreenState extends State<LecturerChatRoomScreen> {
     super.dispose();
   }
 
-  void _scrollToBottom() {
-    if (_scrollController.hasClients) {
-      _scrollController.animateTo(
-        _scrollController.position.maxScrollExtent,
-        duration: const Duration(milliseconds: 300),
-        curve: Curves.easeOut,
-      );
+  int? _findFirstUnreadIndex(List messages, int? currentUserId) {
+    if (_initialUnreadCount <= 0 || messages.isEmpty) return null;
+
+    int remaining = _initialUnreadCount;
+    for (int i = messages.length - 1; i >= 0; i--) {
+      if (messages[i].senderId != currentUserId) {
+        remaining--;
+        if (remaining == 0) {
+          return i;
+        }
+      }
     }
+    return 0;
+  }
+
+  void _performInitialScroll(int totalMessages) {
+    if (_hasPerformedInitialScroll || totalMessages == 0) return;
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scrollController.hasClients) return;
+
+      if (_firstUnreadIndex != null) {
+        final maxExtent = _scrollController.position.maxScrollExtent;
+        final estimatedOffset = (_firstUnreadIndex! / totalMessages) * maxExtent;
+        _scrollController.jumpTo(estimatedOffset.clamp(0.0, maxExtent));
+
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          final targetContext = _unreadBannerKey.currentContext;
+          if (targetContext != null) {
+            Scrollable.ensureVisible(
+              targetContext,
+              alignment: 0.08,
+              duration: const Duration(milliseconds: 180),
+              curve: Curves.easeOut,
+            );
+          }
+          _hasPerformedInitialScroll = true;
+        });
+      } else {
+        _scrollController.jumpTo(_scrollController.position.maxScrollExtent);
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && _scrollController.hasClients) {
+            _scrollController.jumpTo(_scrollController.position.maxScrollExtent);
+          }
+          _hasPerformedInitialScroll = true;
+        });
+      }
+    });
+  }
+
+  void _scrollToBottom() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_scrollController.hasClients) {
+        _scrollController.animateTo(
+          _scrollController.position.maxScrollExtent,
+          duration: const Duration(milliseconds: 250),
+          curve: Curves.easeOut,
+        );
+      }
+    });
   }
 
   Future<void> _sendMessage() async {
@@ -430,6 +547,10 @@ class _LecturerChatRoomScreenState extends State<LecturerChatRoomScreen> {
     final currentUserName = authProvider.user?.fullName ?? 'Me';
 
     _messageController.clear();
+
+    if (_firstUnreadIndex != null) {
+      setState(() => _firstUnreadIndex = null);
+    }
 
     final success = await provider.sendMessage(
       widget.room.id,
@@ -541,6 +662,7 @@ class _LecturerChatRoomScreenState extends State<LecturerChatRoomScreen> {
                   itemBuilder: (context, index) {
                     final msg = provider.messages[index];
                     final isMe = msg.senderId == currentUserId;
+                    final isFirstUnread = _firstUnreadIndex == index;
 
                     bool showDateHeader = false;
                     String dateHeaderStr = '';
@@ -564,6 +686,7 @@ class _LecturerChatRoomScreenState extends State<LecturerChatRoomScreen> {
                     }
 
                     return Column(
+                      key: isFirstUnread ? _unreadBannerKey : null,
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         if (showDateHeader && dateHeaderStr.isNotEmpty) ...[
@@ -582,6 +705,26 @@ class _LecturerChatRoomScreenState extends State<LecturerChatRoomScreen> {
                             ),
                           ),
                           const SizedBox(height: 12),
+                        ],
+                        if (isFirstUnread) ...[
+                          Container(
+                            margin: const EdgeInsets.only(bottom: 12),
+                            padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFEBF3FF),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Center(
+                              child: Text(
+                                '$_initialUnreadCount Unread Message${_initialUnreadCount > 1 ? 's' : ''}',
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                  color: Color(0xFF0052D4),
+                                ),
+                              ),
+                            ),
+                          ),
                         ],
                         _buildMessageBubble(msg, isMe),
                       ],
