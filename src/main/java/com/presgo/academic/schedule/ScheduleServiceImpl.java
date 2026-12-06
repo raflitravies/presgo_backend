@@ -2,6 +2,7 @@ package com.presgo.academic.schedule;
 
 import com.presgo.academic.course.CourseOffering;
 import com.presgo.academic.course.CourseOfferingRepository;
+import com.presgo.academic.course.OfferingAccessChecker;
 import com.presgo.academic.schedule.dto.*;
 import com.presgo.common.exception.ResourceNotFoundException;
 import com.presgo.common.exception.UnauthorizedException;
@@ -19,6 +20,7 @@ public class ScheduleServiceImpl implements ScheduleService {
 
     private final ScheduleRepository scheduleRepository;
     private final CourseOfferingRepository offeringRepository;
+    private final OfferingAccessChecker accessChecker;
 
     @Override
     @Transactional
@@ -72,8 +74,8 @@ public class ScheduleServiceImpl implements ScheduleService {
         Schedule schedule = Schedule.builder()
                 .offering(offering)
                 .type(ScheduleType.RESCHEDULE)
-                .originalDate(request.getOriginalDate()) // Tanggal reguler yg batal (misal: Kamis, 30 Jul)
-                .specificDate(request.getNewDate())      // Tanggal pengganti (misal: Selasa, 28 Jul)
+                .originalDate(request.getOriginalDate()) // Tanggal reguler yg batal
+                .specificDate(request.getNewDate())      // Tanggal pengganti
                 .startTime(request.getStartTime())
                 .endTime(request.getEndTime())
                 .room(request.getRoom())
@@ -143,10 +145,9 @@ public class ScheduleServiceImpl implements ScheduleService {
 
     @Override
     public List<ScheduleDto> getSchedulesByOffering(Long offeringId) {
+        accessChecker.assertCanManage(offeringId);
         return scheduleRepository.findByOfferingId(offeringId)
-                .stream()
-                .map(this::mapToDto)
-                .toList();
+                .stream().map(this::mapToDto).toList();
     }
 
     // ===== PRIVATE HELPERS =====

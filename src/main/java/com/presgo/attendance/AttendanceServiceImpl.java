@@ -2,6 +2,7 @@ package com.presgo.attendance;
 
 import com.presgo.academic.course.CourseOffering;
 import com.presgo.academic.course.CourseOfferingRepository;
+import com.presgo.academic.course.OfferingAccessChecker;
 import com.presgo.academic.enrollment.EnrollmentRepository;
 import com.presgo.academic.enrollment.EnrollmentStatus;
 import com.presgo.attendance.dto.*;
@@ -27,6 +28,7 @@ public class AttendanceServiceImpl implements AttendanceService {
     private final CourseOfferingRepository offeringRepository;
     private final EnrollmentRepository enrollmentRepository;
     private final UserRepository userRepository;
+    private final OfferingAccessChecker accessChecker;
 
     // ===== LECTURER =====
 
@@ -104,23 +106,24 @@ public class AttendanceServiceImpl implements AttendanceService {
 
     @Override
     public List<AttendanceSessionDto> getSessionsByOffering(Long offeringId) {
+        accessChecker.assertCanManage(offeringId);
         return sessionRepository.findByOfferingIdOrderByWeekNumberAsc(offeringId)
-                .stream()
-                .map(this::mapToSessionDto)
-                .toList();
+                .stream().map(this::mapToSessionDto).toList();
     }
 
     @Override
     public AttendanceSessionDto getSessionById(Long sessionId) {
-        return mapToSessionDto(findSessionById(sessionId));
+        AttendanceSession session = findSessionById(sessionId);
+        accessChecker.assertCanManage(session.getOffering().getId());
+        return mapToSessionDto(session);
     }
 
     @Override
     public List<AttendanceRecordDto> getRecordsBySession(Long sessionId) {
+        AttendanceSession session = findSessionById(sessionId);
+        accessChecker.assertCanManage(session.getOffering().getId());
         return recordRepository.findBySessionId(sessionId)
-                .stream()
-                .map(this::mapToRecordDto)
-                .toList();
+                .stream().map(this::mapToRecordDto).toList();
     }
 
     @Override

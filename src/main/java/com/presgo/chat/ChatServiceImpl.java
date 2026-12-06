@@ -9,11 +9,11 @@ import com.presgo.advisor.AdvisorAssignmentRepository;
 import com.presgo.chat.dto.*;
 import com.presgo.common.exception.BadRequestException;
 import com.presgo.common.exception.ResourceNotFoundException;
-import com.presgo.common.exception.UnauthorizedException;
 import com.presgo.user.User;
 import com.presgo.user.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -259,7 +259,7 @@ public class ChatServiceImpl implements ChatService {
 
     private void validateMembership(Long roomId, Long userId) {
         if (!memberRepository.existsByRoomIdAndUserId(roomId, userId)) {
-            throw new UnauthorizedException("You are not a member of this chat room");
+            throw new AccessDeniedException("You are not a member of this chat room");
         }
     }
 

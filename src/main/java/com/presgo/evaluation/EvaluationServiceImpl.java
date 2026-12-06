@@ -11,6 +11,7 @@ import com.presgo.profile.LecturerProfileRepository;
 import com.presgo.user.User;
 import com.presgo.user.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -79,6 +80,14 @@ public class EvaluationServiceImpl implements EvaluationService {
     @Override
     @Transactional
     public void submitEvaluation(Long studentId, SubmitEvaluationRequest request) {
+        boolean enrolled = enrollmentRepository
+                .findByStudentIdAndOfferingId(studentId, request.getOfferingId())
+                .map(e -> e.getStatus() == EnrollmentStatus.APPROVED)
+                .orElse(false);
+        if (!enrolled) {
+            throw new AccessDeniedException("You are not enrolled in this course");
+        }
+
         // Cek sudah submit
         if (submissionRepository.existsByStudentIdAndOfferingIdAndIsSubmitted(
                 studentId, request.getOfferingId(), true)) {

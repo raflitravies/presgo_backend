@@ -1,5 +1,8 @@
 package com.presgo.academic.schedule.dto;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import jakarta.validation.constraints.AssertTrue;
+import jakarta.validation.constraints.FutureOrPresent;
 import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
 import lombok.Setter;
@@ -15,7 +18,14 @@ public class CreateExamScheduleRequest {
     private Long offeringId;
 
     @NotNull(message = "Exam date is required")
+    @FutureOrPresent(message = "Exam date cannot be in the past")
     private LocalDate examDate;
+
+    @JsonIgnore
+    @AssertTrue(message = "End time must be after start time")
+    public boolean isEndAfterStart() {
+        return startTime == null || endTime == null || endTime.isAfter(startTime);
+    }
 
     @NotNull(message = "Start time is required")
     private LocalTime startTime;

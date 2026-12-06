@@ -41,8 +41,8 @@ public class AttendanceController {
     }
 
     @GetMapping("/sessions/{id}")
-    public ResponseEntity<ApiResponse<AttendanceSessionDto>> getSessionById(
-            @PathVariable Long id) {
+    @PreAuthorize("hasAnyRole('LECTURER', 'STAFF', 'ADMIN')")
+    public ResponseEntity<ApiResponse<AttendanceSessionDto>> getSessionById(@PathVariable Long id) {
         return ResponseEntity.ok(ApiResponse.ok(attendanceService.getSessionById(id)));
     }
 
