@@ -31,11 +31,12 @@ public class JwtService {
         claims.put("role", user.getRole().name());
         claims.put("nimNip", user.getNimNip());
         claims.put("userId", user.getId());
+        claims.put("type", "access");
         return buildToken(claims, user.getEmail(), jwtExpiration);
     }
 
     public String generateRefreshToken(User user) {
-        return buildToken(new HashMap<>(), user.getEmail(), refreshExpiration);
+        return buildToken(new HashMap<>(Map.of("type", "refresh")), user.getEmail(), refreshExpiration);
     }
 
     private String buildToken(Map<String, Object> claims, String subject, long expiration) {
@@ -64,6 +65,10 @@ public class JwtService {
 
     public String extractRole(String token) {
         return extractClaim(token, claims -> claims.get("role", String.class));
+    }
+
+    public String extractType(String token) {
+        return extractClaim(token, c -> c.get("type", String.class));
     }
 
     public boolean isTokenValid(String token, String email) {

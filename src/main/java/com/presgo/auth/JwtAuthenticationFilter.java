@@ -52,6 +52,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 return;
             }
 
+            if (!"access".equals(jwtService.extractType(jwt))) {
+                filterChain.doFilter(request, response); // dianggap anonymous, jadi 401
+                return;
+            }
+
             final String email = jwtService.extractEmail(jwt);
 
             if (email != null && SecurityContextHolder.getContext().getAuthentication() == null) {

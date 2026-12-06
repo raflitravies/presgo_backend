@@ -52,6 +52,10 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     public AuthResponse refreshToken(String refreshToken) {
+        if (!"refresh".equals(jwtService.extractType(refreshToken))) {
+            throw new UnauthorizedException("Invalid refresh token");
+        }
+
         String email = jwtService.extractEmail(refreshToken);
 
         User user = userRepository.findByEmail(email)
@@ -109,6 +113,5 @@ public class AuthServiceImpl implements AuthService {
     public void logout(String token) {
         long remainingExpiration = jwtService.getRemainingExpirationMillis(token);
         tokenBlacklistService.blacklistToken(token, remainingExpiration);
-
     }
 }
