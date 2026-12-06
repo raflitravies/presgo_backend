@@ -49,7 +49,16 @@ public class ScheduleController {
                 .body(ApiResponse.ok("Exam schedule created", schedule));
     }
 
-    // ENDPOINT BARU: Dosen bikin jadwal pengganti (Reschedule)
+    @PutMapping("/exam/{id}")
+    @PreAuthorize("hasRole('LECTURER')")
+    public ResponseEntity<ApiResponse<ScheduleDto>> updateExamSchedule(
+            @PathVariable Long id,
+            @Valid @RequestBody CreateExamScheduleRequest request) {
+        Long lecturerId = SecurityUtils.getCurrentUserId();
+        ScheduleDto schedule = scheduleService.updateExamSchedule(id, lecturerId, request);
+        return ResponseEntity.ok(ApiResponse.ok("Exam schedule updated", schedule));
+    }
+
     @PostMapping("/reschedule")
     @PreAuthorize("hasRole('LECTURER')")
     public ResponseEntity<ApiResponse<ScheduleDto>> createRescheduleSchedule(
@@ -58,6 +67,16 @@ public class ScheduleController {
         ScheduleDto schedule = scheduleService.createRescheduleSchedule(lecturerId, request);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.ok("Reschedule schedule created", schedule));
+    }
+
+    @PutMapping("/reschedule/{id}")
+    @PreAuthorize("hasRole('LECTURER')")
+    public ResponseEntity<ApiResponse<ScheduleDto>> updateRescheduleSchedule(
+            @PathVariable Long id,
+            @Valid @RequestBody CreateRescheduleScheduleRequest request) {
+        Long lecturerId = SecurityUtils.getCurrentUserId();
+        ScheduleDto schedule = scheduleService.updateRescheduleSchedule(id, lecturerId, request);
+        return ResponseEntity.ok(ApiResponse.ok("Reschedule schedule updated", schedule));
     }
 
     @GetMapping("/my/teaching")

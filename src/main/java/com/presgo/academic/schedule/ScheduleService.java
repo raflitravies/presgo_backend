@@ -9,11 +9,13 @@ public interface ScheduleService {
     // Staff — set jadwal kelas
     ScheduleDto createClassSchedule(CreateClassScheduleRequest request);
 
-    // Lecturer — set jadwal ujian
+    // Lecturer — set & edit jadwal ujian
     ScheduleDto createExamSchedule(Long lecturerId, CreateExamScheduleRequest request);
+    ScheduleDto updateExamSchedule(Long scheduleId, Long lecturerId, CreateExamScheduleRequest request);
 
-    // Lecturer — set jadwal pengganti (Reschedule)
+    // Lecturer — set & edit jadwal pengganti (Reschedule)
     ScheduleDto createRescheduleSchedule(Long lecturerId, CreateRescheduleScheduleRequest request);
+    ScheduleDto updateRescheduleSchedule(Long scheduleId, Long lecturerId, CreateRescheduleScheduleRequest request);
 
     void deleteSchedule(Long scheduleId);
 

@@ -8,6 +8,7 @@ import com.presgo.common.exception.ResourceNotFoundException;
 import com.presgo.common.exception.UnauthorizedException;
 import com.presgo.user.User;
 import com.presgo.user.UserRepository;
+import io.jsonwebtoken.JwtException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -52,11 +53,15 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     public AuthResponse refreshToken(String refreshToken) {
-        if (!"refresh".equals(jwtService.extractType(refreshToken))) {
-            throw new UnauthorizedException("Invalid refresh token");
+        String email;
+        try {
+            if (!"refresh".equals(jwtService.extractType(refreshToken))) {
+                throw new UnauthorizedException("Invalid refresh token");
+            }
+            email = jwtService.extractEmail(refreshToken);
+        } catch (JwtException | IllegalArgumentException e) {
+            throw new UnauthorizedException("Refresh token expired or invalid. Please login again.");
         }
-
-        String email = jwtService.extractEmail(refreshToken);
 
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new UnauthorizedException("Invalid refresh token"));

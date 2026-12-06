@@ -25,7 +25,7 @@ public class AnnouncementServiceImpl implements AnnouncementService {
                 .title(request.getTitle())
                 .content(request.getContent())
                 .category(request.getCategory())
-                .targetRole(request.getTargetRole())
+                .targetRole(normalizeTargetRole(request.getTargetRole()))
                 .publishedAt(LocalDateTime.now())
                 .expiresAt(request.getExpiresAt())
                 .createdBy(user)
@@ -61,10 +61,17 @@ public class AnnouncementServiceImpl implements AnnouncementService {
         announcement.setTitle(request.getTitle());
         announcement.setContent(request.getContent());
         announcement.setCategory(request.getCategory());
-        announcement.setTargetRole(request.getTargetRole());
+        announcement.setTargetRole(normalizeTargetRole(request.getTargetRole()));
         announcement.setExpiresAt(request.getExpiresAt());
 
         return mapToDto(announcementRepository.save(announcement));
+    }
+
+    private String normalizeTargetRole(String targetRole) {
+        if (targetRole == null || targetRole.isBlank() || "ALL".equalsIgnoreCase(targetRole.trim())) {
+            return null;
+        }
+        return targetRole.trim().toUpperCase();
     }
 
     @Override

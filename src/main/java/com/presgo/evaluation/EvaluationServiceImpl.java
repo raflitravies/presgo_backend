@@ -1,10 +1,12 @@
 package com.presgo.evaluation;
 
 import com.presgo.academic.course.CourseOffering;
+import com.presgo.academic.enrollment.Enrollment;
 import com.presgo.academic.enrollment.EnrollmentRepository;
 import com.presgo.academic.enrollment.EnrollmentStatus;
 import com.presgo.attendance.AttendanceSessionRepository;
 import com.presgo.common.exception.BadRequestException;
+import com.presgo.common.exception.ForbiddenException;
 import com.presgo.common.exception.ResourceNotFoundException;
 import com.presgo.evaluation.dto.*;
 import com.presgo.profile.LecturerProfileRepository;
@@ -80,13 +82,11 @@ public class EvaluationServiceImpl implements EvaluationService {
     @Override
     @Transactional
     public void submitEvaluation(Long studentId, SubmitEvaluationRequest request) {
-        boolean enrolled = enrollmentRepository
+        Enrollment enrollment = enrollmentRepository
                 .findByStudentIdAndOfferingId(studentId, request.getOfferingId())
-                .map(e -> e.getStatus() == EnrollmentStatus.APPROVED)
-                .orElse(false);
-        if (!enrolled) {
-            throw new AccessDeniedException("You are not enrolled in this course");
-        }
+                .filter(e -> e.getStatus() == EnrollmentStatus.APPROVED)
+                .orElseThrow(() -> new ForbiddenException("You are not enrolled in this course"));
+        Long offeringLecturerId = enrollment.getOffering().getLecturer().getId();
 
         // Cek sudah submit
         if (submissionRepository.existsByStudentIdAndOfferingIdAndIsSubmitted(
@@ -106,6 +106,10 @@ public class EvaluationServiceImpl implements EvaluationService {
 
         // Simpan semua response
         for (EvaluationResponseRequest responseReq : request.getResponses()) {
+            if (!offeringLecturerId.equals(responseReq.getLecturerId())) {
+                throw new BadRequestException("Lecturer does not teach this course");
+            }
+
             EvaluationQuestion question = questionRepository.findById(responseReq.getQuestionId())
                     .orElseThrow(() -> new ResourceNotFoundException("Question not found"));
 

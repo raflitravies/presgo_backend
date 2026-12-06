@@ -4,13 +4,13 @@ import com.presgo.academic.course.CourseOffering;
 import com.presgo.academic.course.CourseOfferingRepository;
 import com.presgo.academic.course.OfferingAccessChecker;
 import com.presgo.academic.schedule.dto.*;
+import com.presgo.common.exception.BadRequestException;
+import com.presgo.common.exception.ForbiddenException;
 import com.presgo.common.exception.ResourceNotFoundException;
-import com.presgo.common.exception.UnauthorizedException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -45,7 +45,7 @@ public class ScheduleServiceImpl implements ScheduleService {
         CourseOffering offering = findOfferingById(request.getOfferingId());
 
         if (!offering.getLecturer().getId().equals(lecturerId)) {
-            throw new UnauthorizedException("You are not the lecturer of this course");
+            throw new ForbiddenException("You are not the lecturer of this course");
         }
 
         Schedule schedule = Schedule.builder()
@@ -60,26 +60,71 @@ public class ScheduleServiceImpl implements ScheduleService {
         return mapToDto(scheduleRepository.save(schedule));
     }
 
-    // ✅ METHOD BARU: Dosen membuat jadwal pengganti (Reschedule)
+    @Override
+    @Transactional
+    public ScheduleDto updateExamSchedule(Long scheduleId, Long lecturerId, CreateExamScheduleRequest request) {
+        Schedule schedule = scheduleRepository.findById(scheduleId)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Schedule not found with id: " + scheduleId));
+
+        if (!schedule.getOffering().getLecturer().getId().equals(lecturerId)) {
+            throw new ForbiddenException("You are not the lecturer of this course");
+        }
+
+        if (schedule.getType() != ScheduleType.EXAM) {
+            throw new BadRequestException("Schedule is not an exam schedule");
+        }
+
+        schedule.setExamDate(request.getExamDate());
+        schedule.setStartTime(request.getStartTime());
+        schedule.setEndTime(request.getEndTime());
+        schedule.setRoom(request.getRoom());
+
+        return mapToDto(scheduleRepository.save(schedule));
+    }
+
     @Override
     @Transactional
     public ScheduleDto createRescheduleSchedule(Long lecturerId, CreateRescheduleScheduleRequest request) {
         CourseOffering offering = findOfferingById(request.getOfferingId());
 
-        // Validasi Dosen Pengampu (Mengecek via User ID)
         if (!offering.getLecturer().getId().equals(lecturerId)) {
-            throw new UnauthorizedException("You are not the lecturer of this course");
+            throw new ForbiddenException("You are not the lecturer of this course");
         }
 
         Schedule schedule = Schedule.builder()
                 .offering(offering)
                 .type(ScheduleType.RESCHEDULE)
-                .originalDate(request.getOriginalDate()) // Tanggal reguler yg batal
-                .specificDate(request.getNewDate())      // Tanggal pengganti
+                .originalDate(request.getOriginalDate())
+                .specificDate(request.getNewDate())
                 .startTime(request.getStartTime())
                 .endTime(request.getEndTime())
                 .room(request.getRoom())
                 .build();
+
+        return mapToDto(scheduleRepository.save(schedule));
+    }
+
+    @Override
+    @Transactional
+    public ScheduleDto updateRescheduleSchedule(Long scheduleId, Long lecturerId, CreateRescheduleScheduleRequest request) {
+        Schedule schedule = scheduleRepository.findById(scheduleId)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Schedule not found with id: " + scheduleId));
+
+        if (!schedule.getOffering().getLecturer().getId().equals(lecturerId)) {
+            throw new ForbiddenException("You are not the lecturer of this course");
+        }
+
+        if (schedule.getType() != ScheduleType.RESCHEDULE) {
+            throw new BadRequestException("Schedule is not a reschedule schedule");
+        }
+
+        schedule.setOriginalDate(request.getOriginalDate());
+        schedule.setSpecificDate(request.getNewDate());
+        schedule.setStartTime(request.getStartTime());
+        schedule.setEndTime(request.getEndTime());
+        schedule.setRoom(request.getRoom());
 
         return mapToDto(scheduleRepository.save(schedule));
     }
