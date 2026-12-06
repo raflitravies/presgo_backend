@@ -3,7 +3,10 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../models/schedule_model.dart';
 import '../models/attendance_model.dart';
+import '../models/chat_model.dart';
 import '../providers/attendance_provider.dart';
+import '../providers/chat_provider.dart';
+import 'chat_screen.dart';
 
 class CourseDetailScreen extends StatefulWidget {
   final ScheduleModel schedule;
@@ -25,6 +28,45 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
       attendanceProvider.loadMySummary();
       attendanceProvider.loadMyRecordsByOffering(widget.schedule.offeringId);
     });
+  }
+
+  Future<void> _openCourseChat() async {
+    final chatProv = Provider.of<ChatProvider>(context, listen: false);
+
+    ChatRoomModel? findRoom() {
+      for (final r in chatProv.rooms) {
+        if (r.offeringId == widget.schedule.offeringId) {
+          return r;
+        }
+      }
+      return null;
+    }
+
+    ChatRoomModel? targetRoom = findRoom();
+    if (targetRoom == null) {
+      await chatProv.loadRooms();
+      targetRoom = findRoom();
+    }
+
+    if (!mounted) return;
+
+    if (targetRoom != null) {
+      chatProv.clearMessages();
+      await Navigator.push(
+        context,
+        PageRouteBuilder(
+          transitionDuration: Duration.zero,
+          reverseTransitionDuration: Duration.zero,
+          pageBuilder: (_, __, ___) => ChatRoomScreen(room: targetRoom!),
+        ),
+      );
+      if (!mounted) return;
+      chatProv.loadRooms();
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Chat room for this course is not available yet.')),
+      );
+    }
   }
 
   void _showRecapSheet() {
@@ -365,7 +407,7 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
             children: [
               // Header Gradient Electric Blue + Floating Card Putih
               _buildHeaderWithFloatingCard(s),
-              const SizedBox(height: 60), // Jarak seimbang setelah floating card
+              const SizedBox(height: 10),
               // Detail Information Section
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -571,11 +613,11 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
 
   Widget _buildHeaderWithFloatingCard(ScheduleModel s) {
     return Stack(
-      clipBehavior: Clip.none,
       children: [
         // Header Background Gradient
         Container(
           width: double.infinity,
+          margin: const EdgeInsets.only(bottom: 50),
           decoration: const BoxDecoration(
             gradient: LinearGradient(
               colors: [
@@ -591,7 +633,7 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
           child: SafeArea(
             bottom: false,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 10, 20, 90), // Memberi ruang napas yang pas
+              padding: const EdgeInsets.fromLTRB(12, 10, 20, 90),
               child: Row(
                 children: [
                   IconButton(
@@ -616,7 +658,7 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
 
         // Floating Card Putih Informasi Matakuliah
         Positioned(
-          bottom: -50, // Mengatur jarak agar tidak dempet dengan header
+          bottom: 0,
           left: 20,
           right: 20,
           child: _buildCourseHeaderCard(s),
@@ -701,13 +743,17 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
           Positioned(
             right: 0,
             bottom: 0,
-            child: Container(
-              padding: const EdgeInsets.all(9),
-              decoration: BoxDecoration(
-                color: const Color(0xFFEBF3FF),
-                borderRadius: BorderRadius.circular(12),
+            child: InkWell(
+              onTap: _openCourseChat,
+              borderRadius: BorderRadius.circular(12),
+              child: Container(
+                padding: const EdgeInsets.all(9),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEBF3FF),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(Icons.chat_bubble_outline_rounded, size: 18, color: Color(0xFF0052D4)),
               ),
-              child: const Icon(Icons.chat_bubble_outline_rounded, size: 18, color: Color(0xFF0052D4)),
             ),
           ),
         ],

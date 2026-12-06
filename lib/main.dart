@@ -15,6 +15,7 @@ import 'providers/announcement_provider.dart';
 import 'providers/event_provider.dart';
 import 'providers/profile_provider.dart';
 import 'providers/lecturer_attendance_provider.dart';
+import 'core/navigation/app_navigator.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -48,6 +49,7 @@ class PresGOApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => LecturerAttendanceProvider()),
       ],
       child: MaterialApp(
+        navigatorKey: appNavigatorKey,
         title: 'PresGO',
         debugShowCheckedModeBanner: false,
         theme: ThemeData(

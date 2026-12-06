@@ -44,7 +44,24 @@ class ScheduleService {
     return ScheduleModel.fromJson(response['data']);
   }
 
-  // ✅ METHOD RESCHEDULE CLASS
+  Future<ScheduleModel> updateExamSchedule({
+    required int scheduleId,
+    required int offeringId,
+    required String examDate,
+    required String startTime,
+    required String endTime,
+    String? room,
+  }) async {
+    final response = await _api.put('/schedules/exam/$scheduleId', {
+      'offeringId': offeringId,
+      'examDate': examDate,
+      'startTime': startTime,
+      'endTime': endTime,
+      if (room != null && room.isNotEmpty) 'room': room,
+    });
+    return ScheduleModel.fromJson(response['data']);
+  }
+
   Future<ScheduleModel> createRescheduleSchedule({
     required int offeringId,
     required String originalDate,
@@ -54,6 +71,26 @@ class ScheduleService {
     String? room,
   }) async {
     final response = await _api.post('/schedules/reschedule', {
+      'offeringId': offeringId,
+      'originalDate': originalDate,
+      'newDate': newDate,
+      'startTime': startTime,
+      'endTime': endTime,
+      if (room != null && room.isNotEmpty) 'room': room,
+    });
+    return ScheduleModel.fromJson(response['data']);
+  }
+
+  Future<ScheduleModel> updateRescheduleSchedule({
+    required int scheduleId,
+    required int offeringId,
+    required String originalDate,
+    required String newDate,
+    required String startTime,
+    required String endTime,
+    String? room,
+  }) async {
+    final response = await _api.put('/schedules/reschedule/$scheduleId', {
       'offeringId': offeringId,
       'originalDate': originalDate,
       'newDate': newDate,

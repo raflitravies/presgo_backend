@@ -238,11 +238,22 @@ class _LecturerCourseDetailScreenState extends State<LecturerCourseDetailScreen>
     }
   }
 
-  void _showSetExamDialog() {
-    DateTime? selectedDate;
-    TimeOfDay? startTime;
-    TimeOfDay? endTime;
-    final roomController = TextEditingController();
+  TimeOfDay? _parseTimeOfDay(String? timeStr) {
+    if (timeStr == null || timeStr.isEmpty) return null;
+    final parts = timeStr.split(':');
+    if (parts.length < 2) return null;
+    final hour = int.tryParse(parts[0]);
+    final minute = int.tryParse(parts[1]);
+    if (hour == null || minute == null) return null;
+    return TimeOfDay(hour: hour, minute: minute);
+  }
+
+  void _showSetExamDialog({ScheduleModel? existing}) {
+    final isEdit = existing != null;
+    DateTime? selectedDate = existing?.examDate != null ? DateTime.tryParse(existing!.examDate!) : null;
+    TimeOfDay? startTime = _parseTimeOfDay(existing?.startTime);
+    TimeOfDay? endTime = _parseTimeOfDay(existing?.endTime);
+    final roomController = TextEditingController(text: existing?.room ?? '');
 
     showDialog(
       context: context,
@@ -250,9 +261,9 @@ class _LecturerCourseDetailScreenState extends State<LecturerCourseDetailScreen>
         builder: (ctx, setDialogState) => AlertDialog(
           backgroundColor: Colors.white,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-          title: const Text(
-            'Set Exam Schedule',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
+          title: Text(
+            isEdit ? 'Edit Exam Schedule' : 'Set Exam Schedule',
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
           ),
           content: SingleChildScrollView(
             child: Column(
@@ -265,11 +276,14 @@ class _LecturerCourseDetailScreenState extends State<LecturerCourseDetailScreen>
                       : 'Select Exam Date',
                   isSelected: selectedDate != null,
                   onTap: () async {
+                    final now = DateTime.now();
+                    final initial = selectedDate ?? now.add(const Duration(days: 7));
+                    final first = initial.isBefore(now) ? initial : now;
                     final date = await showDatePicker(
                       context: ctx,
-                      initialDate: DateTime.now().add(const Duration(days: 7)),
-                      firstDate: DateTime.now(),
-                      lastDate: DateTime.now().add(const Duration(days: 180)),
+                      initialDate: initial,
+                      firstDate: first,
+                      lastDate: now.add(const Duration(days: 180)),
                     );
                     if (date != null) setDialogState(() => selectedDate = date);
                   },
@@ -284,7 +298,7 @@ class _LecturerCourseDetailScreenState extends State<LecturerCourseDetailScreen>
                   onTap: () async {
                     final time = await showTimePicker(
                       context: ctx,
-                      initialTime: const TimeOfDay(hour: 9, minute: 0),
+                      initialTime: startTime ?? const TimeOfDay(hour: 9, minute: 0),
                     );
                     if (time != null) setDialogState(() => startTime = time);
                   },
@@ -299,7 +313,7 @@ class _LecturerCourseDetailScreenState extends State<LecturerCourseDetailScreen>
                   onTap: () async {
                     final time = await showTimePicker(
                       context: ctx,
-                      initialTime: const TimeOfDay(hour: 11, minute: 0),
+                      initialTime: endTime ?? const TimeOfDay(hour: 11, minute: 0),
                     );
                     if (time != null) setDialogState(() => endTime = time);
                   },
@@ -346,19 +360,31 @@ class _LecturerCourseDetailScreenState extends State<LecturerCourseDetailScreen>
                       '${startTime!.hour.toString().padLeft(2, '0')}:${startTime!.minute.toString().padLeft(2, '0')}:00';
                   final endStr =
                       '${endTime!.hour.toString().padLeft(2, '0')}:${endTime!.minute.toString().padLeft(2, '0')}:00';
+                  final roomVal = roomController.text.trim();
 
-                  await _scheduleService.createExamSchedule(
-                    widget.offering.id,
-                    dateStr,
-                    startStr,
-                    endStr,
-                    roomController.text.trim().isEmpty ? null : roomController.text.trim(),
-                  );
+                  if (isEdit) {
+                    await _scheduleService.updateExamSchedule(
+                      scheduleId: existing.id,
+                      offeringId: widget.offering.id,
+                      examDate: dateStr,
+                      startTime: startStr,
+                      endTime: endStr,
+                      room: roomVal,
+                    );
+                  } else {
+                    await _scheduleService.createExamSchedule(
+                      widget.offering.id,
+                      dateStr,
+                      startStr,
+                      endStr,
+                      roomVal.isEmpty ? null : roomVal,
+                    );
+                  }
 
                   if (!mounted) return;
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Exam schedule set successfully!'),
+                    SnackBar(
+                      content: Text(isEdit ? 'Exam schedule updated!' : 'Exam schedule set successfully!'),
                       backgroundColor: Colors.green,
                     ),
                   );
@@ -375,7 +401,10 @@ class _LecturerCourseDetailScreenState extends State<LecturerCourseDetailScreen>
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                 elevation: 0,
               ),
-              child: const Text('Set Exam', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+              child: Text(
+                isEdit ? 'Save Changes' : 'Set Exam',
+                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+              ),
             ),
           ],
         ),
@@ -383,12 +412,13 @@ class _LecturerCourseDetailScreenState extends State<LecturerCourseDetailScreen>
     );
   }
 
-  void _showRescheduleDialog() {
-    DateTime? originalDate;
-    DateTime? newDate;
-    TimeOfDay? startTime;
-    TimeOfDay? endTime;
-    final roomController = TextEditingController();
+  void _showRescheduleDialog({ScheduleModel? existing}) {
+    final isEdit = existing != null;
+    DateTime? originalDate = existing?.originalDate != null ? DateTime.tryParse(existing!.originalDate!) : null;
+    DateTime? newDate = existing?.specificDate != null ? DateTime.tryParse(existing!.specificDate!) : null;
+    TimeOfDay? startTime = _parseTimeOfDay(existing?.startTime);
+    TimeOfDay? endTime = _parseTimeOfDay(existing?.endTime);
+    final roomController = TextEditingController(text: existing?.room ?? '');
 
     showDialog(
       context: context,
@@ -396,9 +426,9 @@ class _LecturerCourseDetailScreenState extends State<LecturerCourseDetailScreen>
         builder: (ctx, setDialogState) => AlertDialog(
           backgroundColor: Colors.white,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-          title: const Text(
-            'Reschedule Class',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
+          title: Text(
+            isEdit ? 'Edit Reschedule' : 'Reschedule Class',
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
           ),
           content: SingleChildScrollView(
             child: Column(
@@ -414,7 +444,7 @@ class _LecturerCourseDetailScreenState extends State<LecturerCourseDetailScreen>
                   onTap: () async {
                     final date = await showDatePicker(
                       context: ctx,
-                      initialDate: DateTime.now(),
+                      initialDate: originalDate ?? DateTime.now(),
                       firstDate: DateTime(2025),
                       lastDate: DateTime.now().add(const Duration(days: 180)),
                     );
@@ -430,11 +460,14 @@ class _LecturerCourseDetailScreenState extends State<LecturerCourseDetailScreen>
                   isSelected: newDate != null,
                   iconColor: const Color(0xFF00C853),
                   onTap: () async {
+                    final now = DateTime.now();
+                    final initial = newDate ?? now.add(const Duration(days: 1));
+                    final first = initial.isBefore(now) ? initial : now;
                     final date = await showDatePicker(
                       context: ctx,
-                      initialDate: DateTime.now().add(const Duration(days: 1)),
-                      firstDate: DateTime.now(),
-                      lastDate: DateTime.now().add(const Duration(days: 180)),
+                      initialDate: initial,
+                      firstDate: first,
+                      lastDate: now.add(const Duration(days: 180)),
                     );
                     if (date != null) setDialogState(() => newDate = date);
                   },
@@ -449,7 +482,7 @@ class _LecturerCourseDetailScreenState extends State<LecturerCourseDetailScreen>
                   onTap: () async {
                     final time = await showTimePicker(
                       context: ctx,
-                      initialTime: const TimeOfDay(hour: 9, minute: 0),
+                      initialTime: startTime ?? const TimeOfDay(hour: 9, minute: 0),
                     );
                     if (time != null) setDialogState(() => startTime = time);
                   },
@@ -464,7 +497,7 @@ class _LecturerCourseDetailScreenState extends State<LecturerCourseDetailScreen>
                   onTap: () async {
                     final time = await showTimePicker(
                       context: ctx,
-                      initialTime: const TimeOfDay(hour: 11, minute: 0),
+                      initialTime: endTime ?? const TimeOfDay(hour: 11, minute: 0),
                     );
                     if (time != null) setDialogState(() => endTime = time);
                   },
@@ -517,20 +550,33 @@ class _LecturerCourseDetailScreenState extends State<LecturerCourseDetailScreen>
                       '${startTime!.hour.toString().padLeft(2, '0')}:${startTime!.minute.toString().padLeft(2, '0')}:00';
                   final endStr =
                       '${endTime!.hour.toString().padLeft(2, '0')}:${endTime!.minute.toString().padLeft(2, '0')}:00';
+                  final roomVal = roomController.text.trim();
 
-                  await _scheduleService.createRescheduleSchedule(
-                    offeringId: widget.offering.id,
-                    originalDate: origStr,
-                    newDate: newStr,
-                    startTime: startStr,
-                    endTime: endStr,
-                    room: roomController.text.trim(),
-                  );
+                  if (isEdit) {
+                    await _scheduleService.updateRescheduleSchedule(
+                      scheduleId: existing.id,
+                      offeringId: widget.offering.id,
+                      originalDate: origStr,
+                      newDate: newStr,
+                      startTime: startStr,
+                      endTime: endStr,
+                      room: roomVal,
+                    );
+                  } else {
+                    await _scheduleService.createRescheduleSchedule(
+                      offeringId: widget.offering.id,
+                      originalDate: origStr,
+                      newDate: newStr,
+                      startTime: startStr,
+                      endTime: endStr,
+                      room: roomVal,
+                    );
+                  }
 
                   if (!mounted) return;
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Reschedule created successfully!'),
+                    SnackBar(
+                      content: Text(isEdit ? 'Reschedule updated!' : 'Reschedule created successfully!'),
                       backgroundColor: Colors.green,
                     ),
                   );
@@ -547,7 +593,10 @@ class _LecturerCourseDetailScreenState extends State<LecturerCourseDetailScreen>
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                 elevation: 0,
               ),
-              child: const Text('Reschedule', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+              child: Text(
+                isEdit ? 'Save Changes' : 'Reschedule',
+                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+              ),
             ),
           ],
         ),
@@ -915,6 +964,21 @@ class _LecturerCourseDetailScreenState extends State<LecturerCourseDetailScreen>
                 ),
               ),
             ),
+            if (isExam || isReschedule)
+              Padding(
+                padding: const EdgeInsets.only(right: 12),
+                child: IconButton(
+                  icon: const Icon(Icons.edit_outlined, size: 20, color: Color(0xFF64748B)),
+                  tooltip: 'Edit schedule',
+                  onPressed: () {
+                    if (isExam) {
+                      _showSetExamDialog(existing: s);
+                    } else {
+                      _showRescheduleDialog(existing: s);
+                    }
+                  },
+                ),
+              ),
           ],
         ),
       ),
