@@ -1,6 +1,7 @@
 package com.presgo.user;
 
 import com.presgo.common.ApiResponse;
+import com.presgo.common.SecurityUtils;
 import com.presgo.user.dto.CreateUserRequest;
 import com.presgo.user.dto.UpdateProfileRequest;
 import com.presgo.user.dto.UserProfileDto;
@@ -10,7 +11,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
-import com.presgo.common.SecurityUtils;
 
 import java.util.List;
 
@@ -28,12 +28,13 @@ public class UserController {
         return ResponseEntity.ok(ApiResponse.ok("Profile retrieved", profile));
     }
 
-    @PutMapping("/users/me")
-    public ResponseEntity<ApiResponse<UserProfileDto>> updateMyProfile(
-            @RequestBody UpdateProfileRequest request) {
-        Long userId = SecurityUtils.getCurrentUserId();
-        UserProfileDto profile = userService.updateProfile(userId, request);
-        return ResponseEntity.ok(ApiResponse.ok("Profile updated", profile));
+    @PutMapping("/users/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<ApiResponse<UserProfileDto>> updateUser(
+            @PathVariable Long id,
+            @Valid @RequestBody UpdateProfileRequest request) {
+        return ResponseEntity.ok(ApiResponse.ok("User updated",
+                userService.updateProfile(id, request)));
     }
 
     @PostMapping("/users")

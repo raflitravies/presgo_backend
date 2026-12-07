@@ -28,7 +28,7 @@ public class UserServiceImpl implements UserService {
     public UserProfileDto updateProfile(Long userId, UpdateProfileRequest request) {
         User user = findUserById(userId);
 
-        if (request.getFullName() != null) user.setFullName(request.getFullName());
+        if (request.getFullName() != null) user.setFullName(request.getFullName().trim());
         if (request.getPhone() != null) user.setPhone(request.getPhone());
         if (request.getPhotoUrl() != null) user.setPhotoUrl(request.getPhotoUrl());
 
