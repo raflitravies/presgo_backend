@@ -17,4 +17,5 @@ public class UserProfileDto {
     private String phone;
     private boolean isActive;
     private boolean isFirstLogin;
+    private String favouriteMenus;
 }

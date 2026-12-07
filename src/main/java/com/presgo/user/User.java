@@ -40,4 +40,7 @@ public class User extends BaseEntity {
 
     @Column(name = "is_first_login", columnDefinition = "bit(1) default 1")
     private boolean isFirstLogin = true;
+
+    @Column(name = "favourite_menus", length = 500)
+    private String favouriteMenus;
 }

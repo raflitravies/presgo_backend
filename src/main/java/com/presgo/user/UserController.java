@@ -11,6 +11,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import com.presgo.common.exception.ResourceNotFoundException;
+import java.util.Map;
 
 import java.util.List;
 
@@ -20,6 +22,7 @@ import java.util.List;
 public class UserController {
 
     private final UserService userService;
+    private final UserRepository userRepository;
 
     @GetMapping("/users/me")
     public ResponseEntity<ApiResponse<UserProfileDto>> getMyProfile() {
@@ -73,5 +76,15 @@ public class UserController {
     public ResponseEntity<ApiResponse<Void>> deleteUser(@PathVariable Long id) {
         userService.deleteUser(id);
         return ResponseEntity.ok(ApiResponse.ok("User deleted", null));
+    }
+
+    @PutMapping("/users/me/menu-layout")
+    public ResponseEntity<ApiResponse<Void>> updateMenuLayout(@RequestBody Map<String, String> body) {
+        Long userId = SecurityUtils.getCurrentUserId();
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        user.setFavouriteMenus(body.get("favouriteMenus"));
+        userRepository.save(user);
+        return ResponseEntity.ok(ApiResponse.ok("Menu layout saved", null));
     }
 }

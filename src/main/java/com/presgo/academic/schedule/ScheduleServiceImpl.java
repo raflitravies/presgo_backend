@@ -10,6 +10,8 @@ import com.presgo.common.exception.ResourceNotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import com.presgo.common.SecurityUtils;
+import com.presgo.user.Role;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -135,6 +137,17 @@ public class ScheduleServiceImpl implements ScheduleService {
         Schedule schedule = scheduleRepository.findById(scheduleId)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Schedule not found with id: " + scheduleId));
+
+
+        accessChecker.assertCanManage(schedule.getOffering().getId());
+
+        boolean lecturer = SecurityUtils.getCurrentUser().getRole() == Role.LECTURER;
+        boolean deletableByLecturer = schedule.getType() == ScheduleType.EXAM
+                || schedule.getType() == ScheduleType.RESCHEDULE;
+        if (lecturer && !deletableByLecturer) {
+            throw new ForbiddenException("Lecturers can only delete exam and reschedule schedules");
+        }
+
         scheduleRepository.delete(schedule);
     }
 
