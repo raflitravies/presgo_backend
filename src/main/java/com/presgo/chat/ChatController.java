@@ -8,6 +8,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import java.util.Map;
 
 import java.util.List;
 
@@ -52,5 +53,22 @@ public class ChatController {
         Long userId = SecurityUtils.getCurrentUserId();
         chatService.markAsRead(roomId, userId);
         return ResponseEntity.ok(ApiResponse.ok("Messages marked as read", null));
+    }
+
+    @PutMapping("/messages/{messageId}")
+    public ResponseEntity<ApiResponse<ChatMessageDto>> editMessage(
+            @PathVariable Long messageId,
+            @RequestBody Map<String, String> body) {
+        Long userId = SecurityUtils.getCurrentUserId();
+        ChatMessageDto updated = chatService.editMessage(messageId, userId, body.get("content"));
+        return ResponseEntity.ok(ApiResponse.ok("Message edited", updated));
+    }
+
+    @DeleteMapping("/messages/{messageId}")
+    public ResponseEntity<ApiResponse<ChatMessageDto>> unsendMessage(
+            @PathVariable Long messageId) {
+        Long userId = SecurityUtils.getCurrentUserId();
+        ChatMessageDto deleted = chatService.unsendMessage(messageId, userId);
+        return ResponseEntity.ok(ApiResponse.ok("Message unsent", deleted));
     }
 }

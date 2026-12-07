@@ -15,4 +15,6 @@ public class ChatMessageDto {
     private String senderName;
     private String content;
     private LocalDateTime createdAt;
+    private boolean isEdited;
+    private boolean isDeleted;
 }

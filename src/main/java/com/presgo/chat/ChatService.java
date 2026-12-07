@@ -16,6 +16,7 @@ public interface ChatService {
     ChatRoomDto getRoomDetail(Long roomId, Long userId);
     List<ChatMessageDto> getMessages(Long roomId, Long userId);
     ChatMessageDto sendMessage(Long roomId, Long userId, SendMessageRequest request);
-
+    ChatMessageDto editMessage(Long messageId, Long userId, String newContent);
+    ChatMessageDto unsendMessage(Long messageId, Long userId);
     void markAsRead(Long roomId, Long userId);
 }

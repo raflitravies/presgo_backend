@@ -317,7 +317,50 @@ public class ChatServiceImpl implements ChatService {
                 .senderId(message.getSender().getId())
                 .senderName(message.getSender().getFullName())
                 .content(message.getContent())
+                .isEdited(message.isEdited())
+                .isDeleted(message.isDeleted())
                 .createdAt(message.getCreatedAt())
                 .build();
+    }
+
+    @Override
+    @Transactional
+    public ChatMessageDto editMessage(Long messageId, Long userId, String newContent) {
+        if (newContent == null || newContent.trim().isEmpty()) {
+            throw new BadRequestException("Message content cannot be empty");
+        }
+        ChatMessage msg = messageRepository.findById(messageId)
+                .orElseThrow(() -> new ResourceNotFoundException("Message not found"));
+
+        if (!msg.getSender().getId().equals(userId)) {
+            throw new AccessDeniedException("You can only edit your own messages");
+        }
+        if (msg.isDeleted()) {
+            throw new BadRequestException("Cannot edit a deleted message");
+        }
+
+        msg.setContent(newContent.trim());
+        msg.setEdited(true);
+        ChatMessage saved = messageRepository.save(msg);
+
+        return mapToMessageDto(saved);
+    }
+
+    @Override
+    @Transactional
+    public ChatMessageDto unsendMessage(Long messageId, Long userId) {
+        ChatMessage msg = messageRepository.findById(messageId)
+                .orElseThrow(() -> new ResourceNotFoundException("Message not found"));
+
+        if (!msg.getSender().getId().equals(userId)) {
+            throw new AccessDeniedException("You can only unsend your own messages");
+        }
+
+        msg.setContent("This message was deleted");
+        msg.setDeleted(true);
+        msg.setEdited(false);
+        ChatMessage saved = messageRepository.save(msg);
+
+        return mapToMessageDto(saved);
     }
 }
