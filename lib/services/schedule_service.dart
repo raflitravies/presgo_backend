@@ -107,4 +107,8 @@ class ScheduleService {
         .map((s) => ScheduleModel.fromJson(s))
         .toList();
   }
+
+  Future<void> deleteSchedule(int id) async {
+    await _api.delete('/schedules/$id');
+  }
 }

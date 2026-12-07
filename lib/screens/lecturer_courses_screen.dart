@@ -5,6 +5,8 @@ import '../providers/lecturer_attendance_provider.dart';
 import '../models/course_offering_model.dart';
 import '../models/schedule_model.dart';
 import '../services/schedule_service.dart';
+import '../providers/home_provider.dart';
+import '../providers/schedule_provider.dart';
 
 class LecturerCoursesScreen extends StatefulWidget {
   const LecturerCoursesScreen({Key? key}) : super(key: key);
@@ -235,6 +237,49 @@ class _LecturerCourseDetailScreenState extends State<LecturerCourseDetailScreen>
       // ignore
     } finally {
       setState(() => _loadingSchedules = false);
+    }
+  }
+
+  Future<void> _confirmDelete(ScheduleModel s) async {
+    final isExam = s.type == ScheduleType.EXAM || s.type.toString().contains('EXAM');
+    final title = isExam ? 'Delete exam schedule?' : 'Delete reschedule?';
+    final message = isExam
+        ? '${_formatDate(s.examDate ?? '')}\n\nStudents will no longer see this exam.'
+        : 'New: ${_formatDate(s.specificDate ?? '')}\n\nThe original class on '
+        '${_formatDate(s.originalDate ?? '')} will be shown again.';
+
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+        content: Text(message),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+            child: const Text('Delete', style: TextStyle(color: Colors.white)),
+          ),
+        ],
+      ),
+    );
+    if (confirm != true) return;
+
+    try {
+      await _scheduleService.deleteSchedule(s.id);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Schedule deleted'), backgroundColor: Colors.green),
+      );
+      _loadSchedules();
+      Provider.of<HomeProvider>(context, listen: false).loadLecturerHomeData();
+      Provider.of<ScheduleProvider>(context, listen: false).loadLecturerSchedule();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.toString()), backgroundColor: Colors.red),
+      );
     }
   }
 
@@ -966,17 +1011,27 @@ class _LecturerCourseDetailScreenState extends State<LecturerCourseDetailScreen>
             ),
             if (isExam || isReschedule)
               Padding(
-                padding: const EdgeInsets.only(right: 12),
-                child: IconButton(
-                  icon: const Icon(Icons.edit_outlined, size: 20, color: Color(0xFF64748B)),
-                  tooltip: 'Edit schedule',
-                  onPressed: () {
-                    if (isExam) {
-                      _showSetExamDialog(existing: s);
-                    } else {
-                      _showRescheduleDialog(existing: s);
-                    }
-                  },
+                padding: const EdgeInsets.only(right: 8),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      icon: const Icon(Icons.edit_outlined, size: 20, color: Color(0xFF64748B)),
+                      tooltip: 'Edit schedule',
+                      onPressed: () {
+                        if (isExam) {
+                          _showSetExamDialog(existing: s);
+                        } else {
+                          _showRescheduleDialog(existing: s);
+                        }
+                      },
+                    ),
+                    IconButton(
+                      tooltip: 'Delete',
+                      icon: const Icon(Icons.delete_outline_rounded, color: Color(0xFFFF3B30), size: 20),
+                      onPressed: () => _confirmDelete(s),
+                    ),
+                  ],
                 ),
               ),
           ],
