@@ -46,4 +46,16 @@ class ChatService {
       debugPrint('Error mark as read ($roomId): $e');
     }
   }
+
+  Future<ChatMessageModel> editMessage(int messageId, String newContent) async {
+    final response = await _api.put('/chat/messages/$messageId', {
+      'content': newContent,
+    });
+    return ChatMessageModel.fromJson(response['data']);
+  }
+
+  Future<ChatMessageModel> unsendMessage(int messageId) async {
+    final response = await _api.delete('/chat/messages/$messageId');
+    return ChatMessageModel.fromJson(response['data']);
+  }
 }

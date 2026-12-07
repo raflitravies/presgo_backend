@@ -61,6 +61,8 @@ class ChatMessageModel {
   final int senderId;
   final String senderName;
   final String content;
+  final bool isEdited;
+  final bool isDeleted;
   final String createdAt;
 
   ChatMessageModel({
@@ -69,6 +71,8 @@ class ChatMessageModel {
     required this.senderId,
     required this.senderName,
     required this.content,
+    this.isEdited = false,
+    this.isDeleted = false,
     required this.createdAt,
   });
 
@@ -79,6 +83,8 @@ class ChatMessageModel {
       senderId: json['senderId'] ?? json['sender_id'] ?? 0,
       senderName: json['senderName'] ?? json['sender_name'] ?? json['sender']?['name'] ?? 'Unknown',
       content: json['content'] ?? '',
+      isEdited: json['isEdited'] ?? json['edited'] ?? false,
+      isDeleted: json['isDeleted'] ?? json['deleted'] ?? false,
       createdAt: json['createdAt'] ?? json['created_at'] ?? '',
     );
   }

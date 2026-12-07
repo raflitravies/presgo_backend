@@ -104,6 +104,36 @@ class ChatProvider extends ChangeNotifier {
     }
   }
 
+  Future<bool> editMessage(int messageId, String newContent) async {
+    try {
+      final updated = await _service.editMessage(messageId, newContent);
+      final idx = _messages.indexWhere((m) => m.id == messageId);
+      if (idx != -1) {
+        _messages[idx] = updated;
+        notifyListeners();
+      }
+      return true;
+    } catch (e) {
+      _errorMessage = e.toString();
+      return false;
+    }
+  }
+
+  Future<bool> unsendMessage(int messageId) async {
+    try {
+      final deleted = await _service.unsendMessage(messageId);
+      final idx = _messages.indexWhere((m) => m.id == messageId);
+      if (idx != -1) {
+        _messages[idx] = deleted;
+        notifyListeners();
+      }
+      return true;
+    } catch (e) {
+      _errorMessage = e.toString();
+      return false;
+    }
+  }
+
   void _updateRoomLastMessage(int roomId, String content, String time) {
     final roomIndex = _rooms.indexWhere((r) => r.id == roomId);
     if (roomIndex != -1) {

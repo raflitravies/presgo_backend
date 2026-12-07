@@ -425,6 +425,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
   late final int _initialUnreadCount;
   int? _firstUnreadIndex;
   bool _hasPerformedInitialScroll = false;
+  ChatMessageModel? _editingMessage;
 
   @override
   void initState() {
@@ -521,6 +522,14 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
     final provider = Provider.of<ChatProvider>(context, listen: false);
 
     if (content.isEmpty || provider.isSending) return;
+
+    if (_editingMessage != null) {
+      final targetId = _editingMessage!.id;
+      setState(() => _editingMessage = null);
+      _messageController.clear();
+      await provider.editMessage(targetId, content);
+      return;
+    }
 
     final authProvider = Provider.of<AuthProvider>(context, listen: false);
     final currentUserId = authProvider.user?.id ?? 0;
@@ -707,6 +716,36 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
               },
             ),
           ),
+          if (_editingMessage != null)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              color: const Color(0xFFEBF3FF),
+              child: Row(
+                children: [
+                  const Icon(Icons.edit_rounded, size: 16, color: Color(0xFF0052D4)),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Editing: ${_editingMessage!.content}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: Color(0xFF0052D4),
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  GestureDetector(
+                    onTap: () => setState(() {
+                      _editingMessage = null;
+                      _messageController.clear();
+                    }),
+                    child: const Icon(Icons.close_rounded, size: 18, color: Color(0xFF64748B)),
+                  ),
+                ],
+              ),
+            ),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             decoration: BoxDecoration(
@@ -773,6 +812,46 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
     );
   }
 
+  void _showMessageOptions(ChatMessageModel msg, bool isMe) {
+    if (!isMe || msg.isDeleted) return;
+
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(height: 8),
+            ListTile(
+              leading: const Icon(Icons.edit_rounded, color: Color(0xFF0052D4)),
+              title: const Text('Edit Message', style: TextStyle(fontWeight: FontWeight.w600)),
+              onTap: () {
+                Navigator.pop(ctx);
+                setState(() {
+                  _editingMessage = msg;
+                  _messageController.text = msg.content;
+                });
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.delete_outline_rounded, color: Color(0xFFFF3B30)),
+              title: const Text('Unsend', style: TextStyle(color: Color(0xFFFF3B30), fontWeight: FontWeight.w600)),
+              onTap: () async {
+                Navigator.pop(ctx);
+                await Provider.of<ChatProvider>(context, listen: false).unsendMessage(msg.id);
+              },
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildMessageBubble(ChatMessageModel msg, bool isMe) {
     return Align(
       alignment: isMe ? Alignment.centerRight : Alignment.centerLeft,
@@ -789,36 +868,77 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
                   style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF64748B)),
                 ),
               ),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.75),
-              decoration: BoxDecoration(
-                color: isMe ? const Color(0xFF0052D4) : Colors.white,
-                borderRadius: BorderRadius.only(
-                  topLeft: const Radius.circular(16),
-                  topRight: const Radius.circular(16),
-                  bottomLeft: isMe ? const Radius.circular(16) : Radius.zero,
-                  bottomRight: isMe ? Radius.zero : const Radius.circular(16),
+            GestureDetector(
+              onLongPress: () => _showMessageOptions(msg, isMe),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.75),
+                decoration: BoxDecoration(
+                  color: msg.isDeleted
+                      ? (isMe ? const Color(0xFF0052D4).withOpacity(0.65) : const Color(0xFFE2E8F0))
+                      : (isMe ? const Color(0xFF0052D4) : Colors.white),
+                  borderRadius: BorderRadius.only(
+                    topLeft: const Radius.circular(16),
+                    topRight: const Radius.circular(16),
+                    bottomLeft: isMe ? const Radius.circular(16) : Radius.zero,
+                    bottomRight: isMe ? Radius.zero : const Radius.circular(16),
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFF0F172A).withOpacity(0.04),
+                      blurRadius: 8,
+                      offset: const Offset(0, 2),
+                    )
+                  ],
                 ),
-                boxShadow: [
-                  BoxShadow(
-                    color: const Color(0xFF0F172A).withOpacity(0.04),
-                    blurRadius: 8,
-                    offset: const Offset(0, 2),
-                  )
-                ],
-              ),
-              child: Text(
-                msg.content,
-                style: TextStyle(fontSize: 14, color: isMe ? Colors.white : const Color(0xFF0F172A)),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (msg.isDeleted) ...[
+                      Icon(
+                        Icons.block_rounded,
+                        size: 14,
+                        color: isMe ? Colors.white70 : const Color(0xFF64748B),
+                      ),
+                      const SizedBox(width: 6),
+                    ],
+                    Flexible(
+                      child: Text(
+                        msg.isDeleted ? 'This message was deleted' : msg.content,
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontStyle: msg.isDeleted ? FontStyle.italic : FontStyle.normal,
+                          color: msg.isDeleted
+                              ? (isMe ? Colors.white70 : const Color(0xFF64748B))
+                              : (isMe ? Colors.white : const Color(0xFF0F172A)),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
             const SizedBox(height: 4),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 4),
-              child: Text(
-                _formatTime(msg.createdAt),
-                style: const TextStyle(fontSize: 10, color: Color(0xFF94A3B8)),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (msg.isEdited && !msg.isDeleted) ...[
+                    const Text(
+                      'Edited',
+                      style: TextStyle(fontSize: 10, fontStyle: FontStyle.italic, color: Color(0xFF64748B)),
+                    ),
+                    const Text(
+                      ' • ',
+                      style: TextStyle(fontSize: 10, color: Color(0xFF94A3B8)),
+                    ),
+                  ],
+                  Text(
+                    _formatTime(msg.createdAt),
+                    style: const TextStyle(fontSize: 10, color: Color(0xFF94A3B8)),
+                  ),
+                ],
               ),
             ),
           ],
