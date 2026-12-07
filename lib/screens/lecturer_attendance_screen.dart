@@ -284,10 +284,11 @@ class _LecturerSessionsScreenState extends State<LecturerSessionsScreen> {
               child: const Text('Cancel', style: TextStyle(color: Color(0xFF64748B), fontWeight: FontWeight.w600)),
             ),
             Consumer<LecturerAttendanceProvider>(
-              builder: (context, prov, _) => ElevatedButton(
+              builder: (_, prov, __) => ElevatedButton(
                 onPressed: prov.isCreating
                     ? null
                     : () async {
+                  final messenger = ScaffoldMessenger.of(context);
                   Navigator.pop(ctx);
                   final dateStr =
                       '${selectedDate.year}-${selectedDate.month.toString().padLeft(2, '0')}-${selectedDate.day.toString().padLeft(2, '0')}';
@@ -301,15 +302,17 @@ class _LecturerSessionsScreenState extends State<LecturerSessionsScreen> {
                   );
                   if (!mounted) return;
 
-                  // FIX SAFE ACCESS
-                  final createdPin = prov.sessions.isNotEmpty ? prov.sessions.first.pin : null;
+                  final createdPin =
+                  prov.sessions.isNotEmpty ? prov.sessions.first.pin : null;
 
-                  ScaffoldMessenger.of(context).showSnackBar(
+                  messenger.showSnackBar(
                     SnackBar(
                       content: Text(success
                           ? 'Session opened successfully! ${createdPin != null ? 'PIN: $createdPin' : ''}'
                           : prov.errorMessage ?? 'Failed to open session'),
-                      backgroundColor: success ? const Color(0xFF00C853) : const Color(0xFFFF3B30),
+                      backgroundColor: success
+                          ? const Color(0xFF00C853)
+                          : const Color(0xFFFF3B30),
                       duration: const Duration(seconds: 4),
                     ),
                   );
@@ -320,8 +323,15 @@ class _LecturerSessionsScreenState extends State<LecturerSessionsScreen> {
                   elevation: 0,
                 ),
                 child: prov.isCreating
-                    ? const SizedBox(height: 16, width: 16, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                    : const Text('Open Session', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                    ? const SizedBox(
+                  height: 16,
+                  width: 16,
+                  child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                )
+                    : const Text(
+                  'Open Session',
+                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                ),
               ),
             ),
           ],

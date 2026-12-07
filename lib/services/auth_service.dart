@@ -49,12 +49,12 @@ class AuthService {
 
   Future<void> logout() async {
     try {
-      // 1. Kirim token ke backend agar dimasukkan ke Redis Blacklist
+
       await _api.post('/auth/logout', {});
     } catch (e) {
 
     } finally {
-      // 2. Bersihkan storage lokal setelah HTTP request selesai/dicoba
+
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove(AppConstants.tokenKey);
       await prefs.remove(AppConstants.refreshTokenKey);

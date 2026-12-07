@@ -6,6 +6,8 @@ import '../models/schedule_model.dart';
 import '../providers/auth_provider.dart';
 import '../providers/chat_provider.dart';
 import '../providers/home_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../core/network/api_client.dart';
 import 'advisor_screen.dart';
 import 'announcement_screen.dart';
 import 'assignment_screen.dart';
@@ -44,7 +46,7 @@ class _HomeScreenState extends State<HomeScreen> {
   int _selectedIndex = 0;
   DateTime _selectedDate = DateTime.now();
 
-  List<MenuItemData> _favouriteMenus = [
+  static final List<MenuItemData> _defaultAllMenus = [
     MenuItemData(icon: Icons.check_circle_outline_rounded, label: 'Presence', color: const Color(0xFF0066FF)),
     MenuItemData(icon: Icons.event_note_rounded, label: 'Events', color: const Color(0xFF6B4EE6)),
     MenuItemData(icon: Icons.hourglass_empty_rounded, label: 'Advisor', color: const Color(0xFFFF8A00)),
@@ -52,12 +54,12 @@ class _HomeScreenState extends State<HomeScreen> {
     MenuItemData(icon: Icons.support_agent_rounded, label: 'Support', color: const Color(0xFF00B2FF)),
     MenuItemData(icon: Icons.receipt_long_rounded, label: 'Tuition', color: const Color(0xFFA100FF)),
     MenuItemData(icon: Icons.assignment_rounded, label: 'Assignment', color: const Color(0xFF00C853)),
-  ];
-
-  List<MenuItemData> _moreMenus = [
     MenuItemData(icon: Icons.school_rounded, label: 'eCampus', color: const Color(0xFFFF5252)),
     MenuItemData(icon: Icons.local_library_rounded, label: 'Library', color: const Color(0xFF0066FF)),
   ];
+
+  late List<MenuItemData> _favouriteMenus = _defaultAllMenus.sublist(0, 7);
+  late List<MenuItemData> _moreMenus = _defaultAllMenus.sublist(7);
 
   @override
   void initState() {
@@ -65,6 +67,7 @@ class _HomeScreenState extends State<HomeScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final authProvider = Provider.of<AuthProvider>(context, listen: false);
       final homeProvider = Provider.of<HomeProvider>(context, listen: false);
+      _loadSavedMenuLayout(authProvider.user?.id);
       if (authProvider.isStudent) {
         homeProvider.loadHomeData();
       } else if (authProvider.isLecturer) {
@@ -89,6 +92,71 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
+  void _applySerializedLayout(String raw) {
+    final parts = raw.split('|');
+    final favLabels = parts[0].split(',').where((e) => e.isNotEmpty).toList();
+    final moreLabels = parts.length > 1
+        ? parts[1].split(',').where((e) => e.isNotEmpty).toList()
+        : <String>[];
+
+    final menuMap = {for (final m in _defaultAllMenus) m.label: m};
+    final loadedFavs = favLabels.where(menuMap.containsKey).map((l) => menuMap[l]!).toList();
+    final loadedMores = moreLabels.where(menuMap.containsKey).map((l) => menuMap[l]!).toList();
+
+    final used = {...loadedFavs.map((m) => m.label), ...loadedMores.map((m) => m.label)};
+    for (final m in _defaultAllMenus) {
+      if (!used.contains(m.label)) loadedMores.add(m);
+    }
+
+    if (loadedFavs.isNotEmpty && mounted) {
+      setState(() {
+        _favouriteMenus = loadedFavs;
+        _moreMenus = loadedMores;
+      });
+    }
+  }
+
+  Future<void> _loadSavedMenuLayout(int? userId) async {
+    if (userId == null) return;
+    final prefs = await SharedPreferences.getInstance();
+    final key = 'menu_layout_$userId';
+
+    // 1. Muat instan dari cache lokal per userId
+    final cached = prefs.getString(key);
+    if (cached != null && cached.isNotEmpty) {
+      _applySerializedLayout(cached);
+    }
+
+    // 2. Sinkronkan dari database backend (agar permanen lintas device/browser)
+    try {
+      final res = await ApiClient().get('/users/me');
+      final remote = res['data']?['favouriteMenus'] as String?;
+      if (remote != null && remote.isNotEmpty) {
+        await prefs.setString(key, remote);
+        _applySerializedLayout(remote);
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _saveMenuLayout(List<MenuItemData> favs, List<MenuItemData> mores) async {
+    final userId = Provider.of<AuthProvider>(context, listen: false).user?.id;
+    if (userId == null) return;
+
+    final serialized =
+        '${favs.map((m) => m.label).join(',')}|${mores.map((m) => m.label).join(',')}';
+
+    // 1. Simpan permanen di local storage per userId
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('menu_layout_$userId', serialized);
+
+    // 2. Simpan ke database backend
+    try {
+      await ApiClient().put('/users/me/menu-layout', {
+        'favouriteMenus': serialized,
+      });
+    } catch (_) {}
+  }
+
   void _openAllMenus() {
     showModalBottomSheet(
       context: context,
@@ -102,6 +170,7 @@ class _HomeScreenState extends State<HomeScreen> {
             _favouriteMenus = favs;
             _moreMenus = mores;
           });
+          _saveMenuLayout(favs, mores);
         },
       ),
     );
