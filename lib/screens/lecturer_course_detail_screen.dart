@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../core/network/api_client.dart';
 import '../models/schedule_model.dart';
 import '../models/attendance_model.dart';
 import '../models/chat_model.dart';
@@ -23,6 +24,8 @@ class LecturerCourseDetailScreen extends StatefulWidget {
 
 class _LecturerCourseDetailScreenState extends State<LecturerCourseDetailScreen> {
   final Color _bgColor = const Color(0xFFF4F7FA);
+  final ApiClient _api = ApiClient();
+  CourseOfferingModel? _offeringDetail;
 
   @override
   void initState() {
@@ -30,7 +33,19 @@ class _LecturerCourseDetailScreenState extends State<LecturerCourseDetailScreen>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       Provider.of<LecturerAttendanceProvider>(context, listen: false)
           .loadSessionsByOffering(widget.schedule.offeringId);
+      _loadOfferingDetail();
     });
+  }
+
+  Future<void> _loadOfferingDetail() async {
+    try {
+      final res = await _api.get('/courses/offerings/${widget.schedule.offeringId}');
+      if (res['data'] != null && mounted) {
+        setState(() {
+          _offeringDetail = CourseOfferingModel.fromJson(res['data']);
+        });
+      }
+    } catch (_) {}
   }
 
   void _showOpenSessionDialog() {
@@ -154,6 +169,10 @@ class _LecturerCourseDetailScreenState extends State<LecturerCourseDetailScreen>
 
                   if (!mounted) return;
 
+                  if (success) {
+                    _loadOfferingDetail();
+                  }
+
                   final createdPin = prov.sessions.isNotEmpty ? prov.sessions.first.pin : null;
 
                   ScaffoldMessenger.of(context).showSnackBar(
@@ -234,7 +253,7 @@ class _LecturerCourseDetailScreenState extends State<LecturerCourseDetailScreen>
           child: Column(
             children: [
               _buildHeaderWithFloatingCard(s),
-              const SizedBox(height: 50), // 👈 Ditinggikan (sebelumnya 75)
+              const SizedBox(height: 50),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 child: Column(
@@ -261,7 +280,7 @@ class _LecturerCourseDetailScreenState extends State<LecturerCourseDetailScreen>
       children: [
         Container(
           width: double.infinity,
-          padding: const EdgeInsets.fromLTRB(12, 44, 20, 85), // 👈 Padding diturunkan agar lebih kompak
+          padding: const EdgeInsets.fromLTRB(12, 44, 20, 85),
           decoration: const BoxDecoration(
             gradient: LinearGradient(
               colors: [
@@ -294,7 +313,7 @@ class _LecturerCourseDetailScreenState extends State<LecturerCourseDetailScreen>
           ),
         ),
         Positioned(
-          bottom: -40, // 👈 Naik lebih tinggi (sebelumnya -55)
+          bottom: -40,
           left: 20,
           right: 20,
           child: _buildCourseHeaderCard(s),
@@ -401,6 +420,10 @@ class _LecturerCourseDetailScreenState extends State<LecturerCourseDetailScreen>
     return Consumer<LecturerAttendanceProvider>(
       builder: (context, provider, _) {
         final sessionCount = provider.sessions.length;
+        final studentStr = _offeringDetail != null ? '${_offeringDetail!.currentEnrolled}' : '-';
+        final avgStr = _offeringDetail != null
+            ? '${_offeringDetail!.avgAttendance.toStringAsFixed(0)}%'
+            : '-';
 
         return Container(
           padding: const EdgeInsets.all(16),
@@ -418,9 +441,9 @@ class _LecturerCourseDetailScreenState extends State<LecturerCourseDetailScreen>
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
-              _buildStatItem(Icons.groups_rounded, '-', 'Students'),
+              _buildStatItem(Icons.groups_rounded, studentStr, 'Students'),
               Container(width: 1, height: 30, color: const Color(0xFFE2E8F0)),
-              _buildStatItem(Icons.pie_chart_rounded, '-', 'Avg. Attendance'),
+              _buildStatItem(Icons.pie_chart_rounded, avgStr, 'Avg. Attendance'),
               Container(width: 1, height: 30, color: const Color(0xFFE2E8F0)),
               _buildStatItem(Icons.event_repeat_rounded, '$sessionCount/16', 'Sessions'),
             ],
@@ -543,32 +566,36 @@ class _LecturerCourseDetailScreenState extends State<LecturerCourseDetailScreen>
         borderRadius: BorderRadius.circular(14),
         child: InkWell(
           borderRadius: BorderRadius.circular(14),
-          onTap: () {
-            Navigator.push(
+          onTap: () async {
+            await Navigator.push(
               context,
               PageRouteBuilder(
                 transitionDuration: Duration.zero,
                 reverseTransitionDuration: Duration.zero,
                 pageBuilder: (_, __, ___) => LecturerSessionDetailScreen(
                   session: session,
-                  offering: CourseOfferingModel(
-                    id: widget.schedule.offeringId,
-                    courseId: 0,
-                    courseCode: widget.schedule.courseCode,
-                    courseName: widget.schedule.courseName,
-                    classCode: widget.schedule.classCode,
-                    credits: widget.schedule.credit,
-                    academicYear: '',
-                    semester: '',
-                    isOpen: true,
-                    lecturerId: 0,
-                    lecturerName: '',
-                    maxStudents: 0,
-                    currentEnrolled: 0,
-                  ),
+                  offering: _offeringDetail ??
+                      CourseOfferingModel(
+                        id: widget.schedule.offeringId,
+                        courseId: 0,
+                        courseCode: widget.schedule.courseCode,
+                        courseName: widget.schedule.courseName,
+                        classCode: widget.schedule.classCode,
+                        credits: widget.schedule.credit,
+                        academicYear: '',
+                        semester: '',
+                        isOpen: true,
+                        lecturerId: 0,
+                        lecturerName: '',
+                        maxStudents: 0,
+                        currentEnrolled: 0,
+                      ),
                 ),
               ),
             );
+            if (mounted) {
+              _loadOfferingDetail();
+            }
           },
           child: Padding(
             padding: const EdgeInsets.all(12),

@@ -14,6 +14,7 @@ class CourseOfferingModel {
   final String? room;
   final int maxStudents;
   final int currentEnrolled;
+  final double avgAttendance;
   final bool isOpen;
 
   CourseOfferingModel({
@@ -32,27 +33,29 @@ class CourseOfferingModel {
     this.room,
     required this.maxStudents,
     required this.currentEnrolled,
+    this.avgAttendance = 0.0,
     required this.isOpen,
   });
 
   factory CourseOfferingModel.fromJson(Map<String, dynamic> json) {
     return CourseOfferingModel(
-      id: json['id'],
-      courseId: json['courseId'],
-      courseCode: json['courseCode'],
-      courseName: json['courseName'],
-      credits: json['credits'],
-      lecturerId: json['lecturerId'],
-      lecturerName: json['lecturerName'],
+      id: json['id'] ?? 0,
+      courseId: json['courseId'] ?? 0,
+      courseCode: json['courseCode'] ?? '',
+      courseName: json['courseName'] ?? '',
+      credits: json['credits'] ?? 0,
+      lecturerId: json['lecturerId'] ?? 0,
+      lecturerName: json['lecturerName'] ?? '',
       assistantId: json['assistantId'],
       assistantName: json['assistantName'],
-      academicYear: json['academicYear'],
-      semester: json['semester'],
-      classCode: json['classCode'],
+      academicYear: json['academicYear'] ?? '',
+      semester: json['semester'] ?? '',
+      classCode: json['classCode'] ?? '',
       room: json['room'],
-      maxStudents: json['maxStudents'],
-      currentEnrolled: json['currentEnrolled'],
-      isOpen: json['open'] ?? false,
+      maxStudents: json['maxStudents'] ?? 0,
+      currentEnrolled: json['currentEnrolled'] ?? 0,
+      avgAttendance: (json['avgAttendance'] ?? 0).toDouble(),
+      isOpen: json['isOpen'] ?? json['open'] ?? false,
     );
   }
 }
