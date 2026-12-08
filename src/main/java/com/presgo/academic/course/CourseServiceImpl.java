@@ -1,6 +1,9 @@
 package com.presgo.academic.course;
 
 import com.presgo.academic.course.dto.*;
+import com.presgo.academic.enrollment.EnrollmentRepository;
+import com.presgo.attendance.AttendanceRecordRepository;
+import com.presgo.attendance.AttendanceSessionRepository;
 import com.presgo.chat.ChatService;
 import com.presgo.common.exception.BadRequestException;
 import com.presgo.common.exception.ResourceNotFoundException;
@@ -22,6 +25,9 @@ public class CourseServiceImpl implements CourseService {
     private final FacultyRepository facultyRepository;
     private final UserRepository userRepository;
     private final ChatService chatService;
+    private final EnrollmentRepository enrollmentRepository;
+    private final AttendanceSessionRepository attendanceSessionRepository;
+    private final AttendanceRecordRepository attendanceRecordRepository;
 
     // ===== COURSE =====
 
@@ -212,6 +218,20 @@ public class CourseServiceImpl implements CourseService {
     }
 
     private CourseOfferingDto mapToOfferingDto(CourseOffering offering) {
+        int enrolledCount = (int) enrollmentRepository.countByOfferingId(offering.getId());
+        if (enrolledCount == 0 && offering.getCurrentEnrolled() != null) {
+            enrolledCount = offering.getCurrentEnrolled();
+        }
+
+        long totalSessions = attendanceSessionRepository.countByOfferingId(offering.getId());
+        double avgAttendance = 0.0;
+
+        if (enrolledCount > 0 && totalSessions > 0) {
+            long totalPresent = attendanceRecordRepository.countPresentByOfferingId(offering.getId());
+            avgAttendance = ((double) totalPresent / (enrolledCount * totalSessions)) * 100.0;
+            avgAttendance = Math.min(100.0, Math.round(avgAttendance * 10.0) / 10.0);
+        }
+
         return CourseOfferingDto.builder()
                 .id(offering.getId())
                 .courseId(offering.getCourse().getId())
@@ -227,7 +247,8 @@ public class CourseServiceImpl implements CourseService {
                 .classCode(offering.getClassCode())
                 .room(offering.getRoom())
                 .maxStudents(offering.getMaxStudents())
-                .currentEnrolled(offering.getCurrentEnrolled())
+                .currentEnrolled(enrolledCount)
+                .avgAttendance(avgAttendance)
                 .isOpen(offering.isOpen())
                 .build();
     }

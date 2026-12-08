@@ -23,5 +23,6 @@ public class CourseOfferingDto {
     private String room;
     private Integer maxStudents;
     private Integer currentEnrolled;
+    private Double avgAttendance;
     private boolean isOpen;
 }

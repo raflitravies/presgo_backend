@@ -1,6 +1,8 @@
 package com.presgo.attendance;
 
+import io.lettuce.core.dynamic.annotation.Param;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
@@ -23,4 +25,8 @@ public interface AttendanceRecordRepository extends JpaRepository<AttendanceReco
     long countBySessionIdAndStatus(Long sessionId, AttendanceStatus status);
 
     List<AttendanceRecord> findByStudentIdAndSessionOfferingId(Long studentId, Long offeringId);
+
+
+    @Query("SELECT COUNT(r) FROM AttendanceRecord r WHERE r.session.offering.id = :offeringId AND r.status IN ('PRESENT', 'LATE')")
+    long countPresentByOfferingId(@Param("offeringId") Long offeringId);
 }
