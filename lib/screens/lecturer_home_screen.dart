@@ -47,7 +47,6 @@ class _LecturerHomeScreenState extends State<LecturerHomeScreen> {
     MenuItemData(icon: Icons.campaign_rounded, label: 'Announcement', color: const Color(0xFFFF3B30)),
     MenuItemData(icon: Icons.support_agent_rounded, label: 'Support', color: const Color(0xFF00B2FF)),
     MenuItemData(icon: Icons.chat_bubble_outline_rounded, label: 'Chat', color: const Color(0xFF6B4EE6)),
-    MenuItemData(icon: Icons.more_horiz_rounded, label: 'More', color: const Color(0xFF64748B)),
   ];
 
   @override
@@ -338,7 +337,10 @@ class _LecturerHomeScreenState extends State<LecturerHomeScreen> {
             const SizedBox(height: 18),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceAround,
-              children: _menus.sublist(4).map((m) => _buildMenuItem(m)).toList(),
+              children: [
+                ..._menus.sublist(4).map((m) => _buildMenuItem(m)),
+                const SizedBox(width: 72),
+              ],
             ),
           ],
         ),
