@@ -31,6 +31,14 @@ public class UserController {
         return ResponseEntity.ok(ApiResponse.ok("Profile retrieved", profile));
     }
 
+    @PutMapping("/users/me")
+    public ResponseEntity<ApiResponse<UserProfileDto>> updateMyProfile(
+            @Valid @RequestBody UpdateProfileRequest request) {
+        Long userId = SecurityUtils.getCurrentUserId();
+        return ResponseEntity.ok(ApiResponse.ok("Profile updated",
+                userService.updateProfile(userId, request)));
+    }
+
     @PutMapping("/users/{id}")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ApiResponse<UserProfileDto>> updateUser(

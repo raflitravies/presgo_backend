@@ -50,6 +50,19 @@ public class ScheduleServiceImpl implements ScheduleService {
             throw new ForbiddenException("You are not the lecturer of this course");
         }
 
+        if (request.getExamDate() == null) {
+            throw new BadRequestException("Exam date is required");
+        }
+        if (request.getExamDate().isBefore(LocalDate.now())) {
+            throw new BadRequestException("Exam date must not be in the past");
+        }
+        if (request.getStartTime() == null || request.getEndTime() == null) {
+            throw new BadRequestException("Start time and end time are required");
+        }
+        if (!request.getEndTime().isAfter(request.getStartTime())) {
+            throw new BadRequestException("End time must be after start time");
+        }
+
         Schedule schedule = Schedule.builder()
                 .offering(offering)
                 .type(ScheduleType.EXAM)
@@ -92,6 +105,22 @@ public class ScheduleServiceImpl implements ScheduleService {
 
         if (!offering.getLecturer().getId().equals(lecturerId)) {
             throw new ForbiddenException("You are not the lecturer of this course");
+        }
+
+        if (request.getOriginalDate() == null || request.getNewDate() == null) {
+            throw new BadRequestException("Original date and new date are required");
+        }
+        if (request.getNewDate().isEqual(request.getOriginalDate())) {
+            throw new BadRequestException("New date must differ from the original date");
+        }
+        if (request.getNewDate().isBefore(request.getOriginalDate())) {
+            throw new BadRequestException("New date must not be earlier than the original date");
+        }
+        if (request.getStartTime() == null || request.getEndTime() == null) {
+            throw new BadRequestException("Start time and end time are required");
+        }
+        if (!request.getEndTime().isAfter(request.getStartTime())) {
+            throw new BadRequestException("End time must be after start time");
         }
 
         Schedule schedule = Schedule.builder()
@@ -170,7 +199,7 @@ public class ScheduleServiceImpl implements ScheduleService {
 
     @Override
     public List<ScheduleDto> getMyExamSchedule(Long studentId) {
-        return scheduleRepository.findExamScheduleForStudent(studentId, LocalDate.now())
+        return scheduleRepository.findExamScheduleForStudent(studentId)
                 .stream()
                 .map(this::mapToDto)
                 .toList();
@@ -250,3 +279,4 @@ public class ScheduleServiceImpl implements ScheduleService {
                 .build();
     }
 }
+

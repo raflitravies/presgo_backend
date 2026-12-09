@@ -22,7 +22,7 @@ public interface ScheduleRepository extends JpaRepository<Schedule, Long> {
             "WHERE e.student.id = :studentId " +
             "AND e.status = 'APPROVED' " +
             "AND (s.type IN ('CLASS', 'PRACTICUM', 'RESCHEDULE')) " +
-            "ORDER BY s.startTime ASC")
+            "ORDER BY COALESCE(s.dayOfWeek, 99) ASC, s.startTime ASC")
     List<Schedule> findTodayClassScheduleForStudent(
             @Param("studentId") Long studentId,
             @Param("dayOfWeek") Integer dayOfWeek);
@@ -34,7 +34,7 @@ public interface ScheduleRepository extends JpaRepository<Schedule, Long> {
             "WHERE e.student.id = :studentId " +
             "AND e.status = 'APPROVED' " +
             "AND s.type IN ('CLASS', 'PRACTICUM', 'RESCHEDULE', 'EXAM') " +
-            "ORDER BY s.startTime ASC")
+            "ORDER BY COALESCE(s.dayOfWeek, 99) ASC, s.startTime ASC")
     List<Schedule> findClassScheduleForStudent(@Param("studentId") Long studentId);
 
     // Jadwal ujian untuk mahasiswa
@@ -44,11 +44,8 @@ public interface ScheduleRepository extends JpaRepository<Schedule, Long> {
             "WHERE e.student.id = :studentId " +
             "AND e.status = 'APPROVED' " +
             "AND s.type = 'EXAM' " +
-            "AND s.examDate >= :today " +
             "ORDER BY s.examDate ASC, s.startTime ASC")
-    List<Schedule> findExamScheduleForStudent(
-            @Param("studentId") Long studentId,
-            @Param("today") LocalDate today);
+    List<Schedule> findExamScheduleForStudent(@Param("studentId") Long studentId);
 
     // ===== LECTURER =====
 
@@ -56,7 +53,7 @@ public interface ScheduleRepository extends JpaRepository<Schedule, Long> {
     @Query("SELECT s FROM Schedule s " +
             "WHERE s.offering.lecturer.id = :lecturerId " +
             "AND (s.type IN ('CLASS', 'PRACTICUM', 'RESCHEDULE')) " +
-            "ORDER BY s.startTime ASC")
+            "ORDER BY COALESCE(s.dayOfWeek, 99) ASC, s.startTime ASC")
     List<Schedule> findTodayTeachingSchedule(
             @Param("lecturerId") Long lecturerId,
             @Param("dayOfWeek") Integer dayOfWeek);
@@ -65,7 +62,7 @@ public interface ScheduleRepository extends JpaRepository<Schedule, Long> {
     @Query("SELECT s FROM Schedule s " +
             "WHERE s.offering.lecturer.id = :lecturerId " +
             "AND s.type IN ('CLASS', 'PRACTICUM', 'RESCHEDULE', 'EXAM') " +
-            "ORDER BY s.startTime ASC")
+            "ORDER BY COALESCE(s.dayOfWeek, 99) ASC, s.startTime ASC")
     List<Schedule> findTeachingSchedule(@Param("lecturerId") Long lecturerId);
 
     // Jadwal ujian dosen

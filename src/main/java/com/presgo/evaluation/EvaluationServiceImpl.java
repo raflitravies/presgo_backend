@@ -106,20 +106,25 @@ public class EvaluationServiceImpl implements EvaluationService {
 
         // Simpan semua response
         for (EvaluationResponseRequest responseReq : request.getResponses()) {
-            if (!offeringLecturerId.equals(responseReq.getLecturerId())) {
+            // The client may omit lecturerId: the offering already defines it.
+            Long responseLecturerId = responseReq.getLecturerId() != null
+                    ? responseReq.getLecturerId()
+                    : offeringLecturerId;
+
+            if (!offeringLecturerId.equals(responseLecturerId)) {
                 throw new BadRequestException("Lecturer does not teach this course");
             }
 
             EvaluationQuestion question = questionRepository.findById(responseReq.getQuestionId())
                     .orElseThrow(() -> new ResourceNotFoundException("Question not found"));
 
-            User lecturer = findUserById(responseReq.getLecturerId());
+            User lecturer = findUserById(responseLecturerId);
 
             // Upsert response
             EvaluationResponse response = responseRepository
                     .findByStudentIdAndOfferingIdAndLecturerIdAndQuestionId(
                             studentId, request.getOfferingId(),
-                            responseReq.getLecturerId(), responseReq.getQuestionId())
+                            responseLecturerId, responseReq.getQuestionId())
                     .orElse(EvaluationResponse.builder()
                             .student(student)
                             .offering(findOfferingReference(request.getOfferingId()))
@@ -127,7 +132,7 @@ public class EvaluationServiceImpl implements EvaluationService {
                             .question(question)
                             .build());
 
-            response.setRating(responseReq.getRating());
+            response.setRating(responseReq.getEffectiveRating());
             response.setComment(responseReq.getComment());
             response.setSubmitted(true);
             responseRepository.save(response);

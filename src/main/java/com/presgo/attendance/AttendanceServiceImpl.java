@@ -15,6 +15,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -46,6 +47,18 @@ public class AttendanceServiceImpl implements AttendanceService {
         if (sessionRepository.existsByOfferingIdAndWeekNumber(
                 request.getOfferingId(), request.getWeekNumber())) {
             throw new BadRequestException("Session for week " + request.getWeekNumber() + " already exists");
+        }
+
+        if (request.getWeekNumber() < 1 || request.getWeekNumber() > 16) {
+            throw new BadRequestException("Week number must be between 1 and 16");
+        }
+
+        if (request.getSessionDate() == null) {
+            throw new BadRequestException("Session date is required");
+        }
+
+        if (request.getSessionDate().isBefore(LocalDate.now())) {
+            throw new BadRequestException("Session date must not be in the past");
         }
 
         // Generate PIN 6 digit dan QR token
@@ -107,7 +120,7 @@ public class AttendanceServiceImpl implements AttendanceService {
     @Override
     public List<AttendanceSessionDto> getSessionsByOffering(Long offeringId) {
         accessChecker.assertCanManage(offeringId);
-        return sessionRepository.findByOfferingIdOrderByWeekNumberAsc(offeringId)
+        return sessionRepository.findByOfferingIdOrderByWeekNumberDesc(offeringId)
                 .stream().map(this::mapToSessionDto).toList();
     }
 
@@ -263,7 +276,7 @@ public class AttendanceServiceImpl implements AttendanceService {
     }
 
     private AttendanceRecordDto processCheckIn(AttendanceSession session, Long studentId) {
-        // Update record yang sudah ada (ABSENT → PRESENT)
+        // Update record yang sudah ada (ABSENT 鈫?PRESENT)
         AttendanceRecord record = recordRepository
                 .findBySessionIdAndStudentId(session.getId(), studentId)
                 .stream()

@@ -11,6 +11,8 @@ public interface AttendanceSessionRepository extends JpaRepository<AttendanceSes
 
     List<AttendanceSession> findByOfferingId(Long offeringId);
 
+    List<AttendanceSession> findByOfferingIdOrderByWeekNumberDesc(Long offeringId);
+
     List<AttendanceSession> findByOfferingIdOrderByWeekNumberAsc(Long offeringId);
 
     Optional<AttendanceSession> findByPin(String pin);
